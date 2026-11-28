@@ -10,6 +10,7 @@ import { handleTeamTool } from '../../../src/tools/teams';
 import { handlePurchaseOrderTool } from '../../../src/tools/purchaseorders';
 import { formatTicketSla, handleSlaTool } from '../../../src/tools/slas';
 import { handleViewTool } from '../../../src/tools/views';
+import { handleNotificationTool } from '../../../src/tools/notifications';
 import { testClient } from '../../helpers/client';
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
@@ -275,5 +276,108 @@ describe('view tools', () => {
   it.each(ROUTES)('%s prints its empty text and no suggested views', async (name, route, _title, empty) => {
     server.use(http.get(`${BASE}${route}`, () => HttpResponse.json(page([]))));
     expect(text(await handleViewTool(name, undefined, testClient()))).toBe(empty);
+  });
+});
+
+describe('notification tools', () => {
+  const N = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`;
+  const TICKET = '77777777-7777-4777-8777-777777777777';
+  const UNREAD = { NotificationId: N(1), NotificationType: 'TicketAssigned', Subject: 'Ticket assigned to you', Details: 'Room 12 projector',
+    IsRead: false, IsArchived: false, CreatedDate: '2026-11-20T10:00:00',
+    Attributes: { TicketNumber: 1042, TicketSubject: 'Projector flicker', StatusName: 'Open' } };
+  const READ = { NotificationId: N(2), NotificationType: 'TicketResolved', Subject: ' ', IsRead: true, CreatedDate: 'garbage',
+    Attributes: { TicketNumber: 1043 } };
+
+  it('notification_get_unread pages with $p/$s and shows the server total', async () => {
+    const seen: string[] = [];
+    server.use(http.get(`${BASE}/notifications/unread`, ({ request }) => {
+      const url = new URL(request.url);
+      const p = url.searchParams.get('$p');
+      seen.push(`${p},${url.searchParams.get('$s')}`);
+      const rows = p === '1' ? [{ ...UNREAD, NotificationId: N(26) }, { ...UNREAD, NotificationId: N(27), Attributes: undefined }] : [UNREAD];
+      return HttpResponse.json(page(rows, 653));
+    }));
+    expect(text(await handleNotificationTool('notification_get_unread', { pageIndex: 1, pageSize: 25 }, testClient()))).toBe(
+      'Found 653 notifications (showing 2):\n\n' +
+      '• [Unread] Ticket assigned to you — 2026-11-20\n  Ticket #1042: Projector flicker (Open)\n  Details: Room 12 projector\n' +
+      `  ID: ${N(26)}\n\n` +
+      `• [Unread] Ticket assigned to you — 2026-11-20\n  Details: Room 12 projector\n  ID: ${N(27)}\n\n` +
+      'Page 2 of 27'
+    );
+    expect(seen).toEqual(['1,25']);
+  });
+
+  it('notification_query marks only unread rows and falls back to the type for a blank subject', async () => {
+    const bodies: unknown[] = [];
+    server.use(http.post(`${BASE}/notifications`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(page([UNREAD, READ], 2));
+    }));
+    expect(text(await handleNotificationTool('notification_query', { include_read: false }, testClient()))).toBe(
+      'Found 2 notifications (showing 2):\n\n' +
+      '• [Unread] Ticket assigned to you — 2026-11-20\n  Ticket #1042: Projector flicker (Open)\n  Details: Room 12 projector\n' +
+      `  ID: ${N(1)}\n\n` +
+      `• TicketResolved\n  Ticket #1043\n  ID: ${N(2)}\n\n` +
+      'Page 1 of 1'
+    );
+    expect(bodies).toEqual([{ IncludeRead: false, IncludeArchived: false, IncludeUnarchived: true }]);
+  });
+
+  it('notification_query re-reads page 0 for the total when IIQ reports 0 past the end', async () => {
+    const seen: Array<{ p: string | null; s: string | null; body: unknown }> = [];
+    server.use(http.post(`${BASE}/notifications`, async ({ request }) => {
+      const url = new URL(request.url);
+      const p = url.searchParams.get('$p');
+      seen.push({ p, s: url.searchParams.get('$s'), body: await request.json() });
+      return HttpResponse.json(p === '3' ? { Items: [], ItemCount: 0, Paging: { TotalRows: 0 } } : page([UNREAD, READ], 40));
+    }));
+    expect(text(await handleNotificationTool('notification_query', { include_archived: true, pageIndex: 3, pageSize: 25 }, testClient())))
+      .toBe('Page 4 is past the end: 40 notifications match (2 pages).');
+    const filters = { IncludeRead: true, IncludeArchived: true, IncludeUnarchived: true };
+    expect(seen).toEqual([{ p: '3', s: '25', body: filters }, { p: '0', s: '25', body: filters }]);
+  });
+
+  it.each([
+    ['notification_query', 'post', '/notifications', 'No notifications found.'],
+    ['notification_get_unread', 'get', '/notifications/unread', 'No unread notifications.'],
+    ['notification_get_unarchived', 'get', '/notifications/unarchived', 'No unarchived notifications.'],
+  ] as const)('%s prints its empty text', async (name, method, route, empty) => {
+    server.use(http[method](`${BASE}${route}`, () => HttpResponse.json(page([]))));
+    expect(text(await handleNotificationTool(name, {}, testClient()))).toBe(empty);
+  });
+
+  it('notification_get_unarchived renders a row with no subject, type or date', async () => {
+    server.use(http.get(`${BASE}/notifications/unarchived`, () => HttpResponse.json(page([{ NotificationId: N(3), Details: '' }]))));
+    expect(text(await handleNotificationTool('notification_get_unarchived', {}, testClient()))).toBe(
+      `Found 1 notifications (showing 1):\n\n• (no subject)\n  ID: ${N(3)}\n\nPage 1 of 1`
+    );
+  });
+
+  it('notification_get_ticket_emails joins array recipients and drops a non-array To', async () => {
+    server.use(http.get(`${BASE}/notifications/emails/for/ticket/${TICKET}`, () => HttpResponse.json(page([
+      { EmailId: N(4), Subject: 'Your ticket was updated', From: 'helpdesk@example.org', To: ['a@x.test', '  ', 'b@x.test'],
+        CreatedDate: '2026-11-21T09:00:00' },
+      { EmailId: N(5), From: '', To: 'c@x.test', CreatedDate: '2026-02-30' },
+    ]))));
+    expect(text(await handleNotificationTool('notification_get_ticket_emails', { ticket_id: TICKET }, testClient()))).toBe(
+      `Emails for ticket ${TICKET} (2):\n\n` +
+      `• Your ticket was updated — 2026-11-21\n  From: helpdesk@example.org | To: a@x.test, b@x.test\n  ID: ${N(4)}\n\n` +
+      `• (no subject)\n  ID: ${N(5)}`
+    );
+    server.use(http.get(`${BASE}/notifications/emails/for/ticket/${TICKET}`, () => HttpResponse.json(page([]))));
+    expect(text(await handleNotificationTool('notification_get_ticket_emails', { ticket_id: TICKET }, testClient()))).toBe(
+      `No emails found for ticket ${TICKET}.`
+    );
+  });
+
+  it.each([
+    ['notification_mark_all_read', {}, '/notifications/all-read', 'All notifications marked as read.', 'Failed to mark notifications as read.'],
+    ['notification_mark_read', { notification_id: N(6) }, `/notifications/${N(6)}/read`, `Notification ${N(6)} marked as read.`,
+      `Failed to mark notification ${N(6)} as read.`],
+  ])('%s reports success only for StatusCode 200', async (name, args, route, ok, failed) => {
+    server.use(http.post(`${BASE}${route}`, () => HttpResponse.json({ StatusCode: 200 })));
+    expect(text(await handleNotificationTool(name, args, testClient()))).toBe(ok);
+    server.use(http.post(`${BASE}${route}`, () => HttpResponse.json({ StatusCode: 400 })));
+    expect(text(await handleNotificationTool(name, args, testClient()))).toBe(failed);
   });
 });

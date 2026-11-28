@@ -4,7 +4,10 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { displayDay, isPresent, lines, segments } from '../api/format.js';
+import { formatListPage, iiqServerTotal, normalizePageIndex, normalizePageSize } from '../api/paging.js';
+import type { IIQNotification, IIQNotificationEmail, PaginatedResponse } from '../types/common.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for notifications and ticket emails. */
 export const notificationTools: ToolDefinition[] = [
@@ -42,6 +45,14 @@ export const notificationTools: ToolDefinition[] = [
           type: 'boolean',
           description: 'Include unarchived notifications',
           default: true
+        },
+        pageIndex: {
+          type: 'number',
+          description: 'Page to return, 0-based (default 0)'
+        },
+        pageSize: {
+          type: 'number',
+          description: 'Notifications per page (default 20)'
         }
       }
     }
@@ -51,7 +62,16 @@ export const notificationTools: ToolDefinition[] = [
     description: 'Get all unread notifications for the current user',
     inputSchema: {
       type: 'object',
-      properties: {}
+      properties: {
+        pageIndex: {
+          type: 'number',
+          description: 'Page to return, 0-based (default 0)'
+        },
+        pageSize: {
+          type: 'number',
+          description: 'Notifications per page (default 20)'
+        }
+      }
     }
   },
   {
@@ -59,7 +79,16 @@ export const notificationTools: ToolDefinition[] = [
     description: 'Get all unarchived notifications',
     inputSchema: {
       type: 'object',
-      properties: {}
+      properties: {
+        pageIndex: {
+          type: 'number',
+          description: 'Page to return, 0-based (default 0)'
+        },
+        pageSize: {
+          type: 'number',
+          description: 'Notifications per page (default 20)'
+        }
+      }
     }
   },
   {
@@ -86,127 +115,96 @@ export const notificationTools: ToolDefinition[] = [
   }
 ];
 
-function formatEmail(email: any): any {
-  return {
-    id: email.EmailId,
-    subject: email.Subject,
-    body: email.Body,
-    from: email.From || email.FromAddress,
-    to: email.To || email.ToAddress,
-    created_date: email.CreatedDate,
-    sent_date: email.SentDate,
-    is_sent: email.IsSent
-  };
+const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
+const daySuffix = (value: unknown): string => {
+  const day = displayDay(value);
+  return day ? ` — ${day}` : '';
+};
+
+function notificationRow(notification: IIQNotification): string {
+  const title = shown(notification.Subject) ?? shown(notification.NotificationType) ?? '(no subject)';
+  const unread = notification.IsRead === false ? '[Unread] ' : '';
+  const attributes = notification.Attributes;
+  const ticketNumber = shown(attributes?.TicketNumber);
+  const ticketSubject = shown(attributes?.TicketSubject);
+  const status = shown(attributes?.StatusName);
+  const ticketLine = ticketNumber
+    ? `  Ticket #${ticketNumber}${ticketSubject ? `: ${ticketSubject}` : ''}${status ? ` (${status})` : ''}`
+    : undefined;
+  const details = shown(notification.Details);
+  return lines([
+    `• ${unread}${title}${daySuffix(notification.CreatedDate)}`,
+    ticketLine,
+    details && `  Details: ${details}`,
+    idLine(notification.NotificationId),
+  ]);
 }
 
-function formatNotification(notification: any): any {
-  return {
-    id: notification.NotificationId,
-    type: notification.NotificationType,
-    subject: notification.Subject || notification.Title,
-    body: notification.Body || notification.Message,
-    created_date: notification.CreatedDate,
-    is_read: notification.IsRead || notification.Read,
-    is_archived: notification.IsArchived || notification.Archived,
-    entity_type: notification.EntityType,
-    entity_id: notification.EntityId,
-    severity: notification.Severity,
-    category: notification.Category
-  };
+function emailRow(email: IIQNotificationEmail): string {
+  const from = shown(email.From);
+  const recipients = Array.isArray(email.To)
+    ? email.To.filter((address): address is string => typeof address === 'string' && isPresent(address)).map((a) => a.trim())
+    : [];
+  const routing = segments([from && `From: ${from}`, recipients.length ? `To: ${recipients.join(', ')}` : undefined]);
+  return lines([
+    `• ${shown(email.Subject) ?? '(no subject)'}${daySuffix(email.CreatedDate)}`,
+    routing && `  ${routing}`,
+    idLine(email.EmailId),
+  ]);
 }
 
-async function getTicketEmails(args: any, client: IncidentIQClient): Promise<unknown> {
-  if (!args.ticket_id) {
-    throw new Error('ticket_id is required');
-  }
+type Paging = { pageIndex: number; pageSize: number };
 
-  const emails = await client.getTicketEmails(args.ticket_id);
-
-  return {
-    ticket_id: args.ticket_id,
-    count: emails.length,
-    emails: emails.map(formatEmail),
-    message: emails.length > 0 ? 'Retrieved ticket emails' : 'No emails found for this ticket'
-  };
+/** One server-paged notification list: `read` fetches page `i` with the same filters each time. */
+async function notificationPage(
+  args: any,
+  emptyText: string,
+  read: (paging: Paging) => Promise<PaginatedResponse<IIQNotification>>
+): Promise<ToolResult> {
+  const pageIndex = normalizePageIndex(args.pageIndex);
+  const pageSize = normalizePageSize(args.pageSize || 20);
+  const readPage = (i: number) => read({ pageIndex: i, pageSize });
+  const response = await readPage(pageIndex);
+  return formatListPage({
+    rows: response?.Items ?? [],
+    total: await iiqServerTotal(response, pageIndex, readPage),
+    pageIndex, pageSize, noun: 'notifications', emptyText, render: notificationRow,
+  });
 }
 
-async function queryNotifications(args: any, client: IncidentIQClient): Promise<unknown> {
-  const params = {
-    IncludeRead: args.include_read !== false,
-    IncludeArchived: args.include_archived === true,
-    IncludeUnarchived: args.include_unarchived !== false
-  };
-
-  const notifications = await client.queryNotifications(params);
-
-  return {
-    count: notifications.length,
-    notifications: notifications.map(formatNotification),
-    filters: params,
-    message: `Found ${notifications.length} notifications`
-  };
-}
-
-async function getUnreadNotifications(client: IncidentIQClient): Promise<unknown> {
-  const notifications = await client.getUnreadNotifications();
-
-  return {
-    count: notifications.length,
-    notifications: notifications.map(formatNotification),
-    message: notifications.length > 0 ?
-      `You have ${notifications.length} unread notifications` :
-      'No unread notifications'
-  };
-}
-
-async function getUnarchivedNotifications(client: IncidentIQClient): Promise<unknown> {
-  const notifications = await client.getUnarchivedNotifications();
-
-  return {
-    count: notifications.length,
-    notifications: notifications.map(formatNotification),
-    message: `Found ${notifications.length} unarchived notifications`
-  };
-}
-
-async function markAllRead(client: IncidentIQClient): Promise<unknown> {
-  const success = await client.markAllNotificationsRead();
-
-  return {
-    success: success,
-    message: success ? 'All notifications marked as read' : 'Failed to mark notifications as read'
-  };
-}
-
-async function markRead(args: any, client: IncidentIQClient): Promise<unknown> {
-  if (!args.notification_id) {
-    throw new Error('notification_id is required');
-  }
-
-  const success = await client.markNotificationRead(args.notification_id);
-
-  return {
-    notification_id: args.notification_id,
-    success: success,
-    message: success ? 'Notification marked as read' : 'Failed to mark notification as read'
-  };
-}
-
-/** Raw IIQ data for a notification tool; `handleNotificationTool` encodes it as the MCP result. */
-async function notificationData(name: string, args: any, client: IncidentIQClient): Promise<unknown> {
+async function notificationResult(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   switch (name) {
-    case 'notification_get_ticket_emails':
-      return getTicketEmails(args, client);
-    case 'notification_query':
-      return queryNotifications(args, client);
+    case 'notification_get_ticket_emails': {
+      if (!args.ticket_id) throw new Error('ticket_id is required');
+      const emails = await client.getTicketEmails(args.ticket_id);
+      return textResult(emails.length
+        ? `Emails for ticket ${args.ticket_id} (${emails.length}):\n\n${emails.map(emailRow).join('\n\n')}`
+        : `No emails found for ticket ${args.ticket_id}.`);
+    }
+    case 'notification_query': {
+      const filters = {
+        IncludeRead: args.include_read !== false,
+        IncludeArchived: args.include_archived === true,
+        IncludeUnarchived: args.include_unarchived !== false,
+      };
+      return notificationPage(args, 'No notifications found.', (paging) => client.queryNotifications(filters, paging));
+    }
     case 'notification_get_unread':
-      return getUnreadNotifications(client);
+      return notificationPage(args, 'No unread notifications.', (paging) => client.getUnreadNotifications(paging));
     case 'notification_get_unarchived':
-      return getUnarchivedNotifications(client);
+      return notificationPage(args, 'No unarchived notifications.', (paging) => client.getUnarchivedNotifications(paging));
     case 'notification_mark_all_read':
-      return markAllRead(client);
-    case 'notification_mark_read':
-      return markRead(args, client);
+      return textResult(await client.markAllNotificationsRead()
+        ? 'All notifications marked as read.'
+        : 'Failed to mark notifications as read.');
+    case 'notification_mark_read': {
+      if (!args.notification_id) throw new Error('notification_id is required');
+      const id = args.notification_id;
+      return textResult(await client.markNotificationRead(id)
+        ? `Notification ${id} marked as read.`
+        : `Failed to mark notification ${id} as read.`);
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -214,7 +212,7 @@ async function notificationData(name: string, args: any, client: IncidentIQClien
 
 export async function handleNotificationTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await notificationData(name, args, client));
+    return await notificationResult(name, args ?? {}, client);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }

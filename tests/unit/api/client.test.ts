@@ -407,13 +407,42 @@ describe('IncidentIQClient', () => {
       });
 
       it('should query notifications', async () => {
-        const notifications = await client.queryNotifications();
-        expect(Array.isArray(notifications)).toBe(true);
+        const response = await client.queryNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
       });
 
       it('should get unarchived notifications', async () => {
-        const notifications = await client.getUnarchivedNotifications();
-        expect(Array.isArray(notifications)).toBe(true);
+        const response = await client.getUnarchivedNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
+      });
+
+      it('should get unread notifications', async () => {
+        const response = await client.getUnreadNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
+      });
+
+      // #118: IIQ pages these lists only by $p/$s in the query string; it ignores body Paging.
+      it('sends paging as $p/$s and the default query filters', async () => {
+        const seen: Array<{ method: string; p: string | null; s: string | null; body?: unknown }> = [];
+        const record = async (request: Request) => {
+          const url = new URL(request.url);
+          seen.push({ method: request.method, p: url.searchParams.get('$p'), s: url.searchParams.get('$s'),
+            ...(request.method === 'POST' ? { body: await request.json() } : {}) });
+          return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+        };
+        server.use(
+          http.post('https://test.incidentiq.com/api/v1.0/notifications', ({ request }) => record(request)),
+          http.get('https://test.incidentiq.com/api/v1.0/notifications/unread', ({ request }) => record(request)),
+          http.get('https://test.incidentiq.com/api/v1.0/notifications/unarchived', ({ request }) => record(request)),
+        );
+        await client.queryNotifications(undefined, { pageIndex: 2, pageSize: 25 });
+        await client.getUnreadNotifications({ pageIndex: 1, pageSize: 10 });
+        await client.getUnarchivedNotifications();
+        expect(seen).toEqual([
+          { method: 'POST', p: '2', s: '25', body: { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true } },
+          { method: 'GET', p: '1', s: '10' },
+          { method: 'GET', p: null, s: null },
+        ]);
       });
 
       it('should mark all notifications read', async () => {

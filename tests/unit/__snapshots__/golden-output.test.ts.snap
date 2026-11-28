@@ -675,50 +675,76 @@ exports[`golden tool output > notification_get_ticket_emails {"ticket_id":"0f8fa
   "requests": [
     "GET /api/v1.0/notifications/emails/for/ticket/0f8fad5b-d9cb-469f-a165-70867728950e",
   ],
-  "text": "{
-  "ticket_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "count": 1,
-  "emails": [
-    {
-      "subject": "Golden ticket"
-    }
-  ],
-  "message": "Retrieved ticket emails"
-}",
+  "text": "Emails for ticket 0f8fad5b-d9cb-469f-a165-70867728950e (2):
+
+• Your ticket was updated — 2026-11-21
+  From: helpdesk@example.org | To: a@x.test
+  ID: 0f8fad5b-d9cb-469f-a165-708677289501
+
+• Ticket resolved — 2026-11-22
+  From: helpdesk@example.org
+  ID: 0f8fad5b-d9cb-469f-a165-708677289502",
 }
 `;
 
 exports[`golden tool output > notification_get_unarchived {} 1`] = `
 {
   "requests": [
-    "GET /api/v1.0/notifications/unarchived",
+    "GET /api/v1.0/notifications/unarchived?%24p=0&%24s=20",
   ],
-  "text": "{
-  "count": 1,
-  "notifications": [
-    {
-      "subject": "Golden ticket"
-    }
+  "text": "Found 653 notifications (showing 2):
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Ticket #1042: Projector flicker (Open)
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289505
+
+• TicketResolved — 2026-11-19
+  Ticket #1041
+  ID: 0f8fad5b-d9cb-469f-a165-708677289506
+
+Page 1 of 33",
+}
+`;
+
+exports[`golden tool output > notification_get_unread {"pageIndex":1,"pageSize":25} 1`] = `
+{
+  "requests": [
+    "GET /api/v1.0/notifications/unread?%24p=1&%24s=25",
   ],
-  "message": "Found 1 unarchived notifications"
-}",
+  "text": "Found 653 notifications (showing 2):
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Ticket #1042: Projector flicker (Open)
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289525
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289526
+
+Page 2 of 27",
 }
 `;
 
 exports[`golden tool output > notification_get_unread {} 1`] = `
 {
   "requests": [
-    "GET /api/v1.0/notifications/unread",
+    "GET /api/v1.0/notifications/unread?%24p=0&%24s=20",
   ],
-  "text": "{
-  "count": 1,
-  "notifications": [
-    {
-      "subject": "Golden ticket"
-    }
-  ],
-  "message": "You have 1 unread notifications"
-}",
+  "text": "Found 653 notifications (showing 2):
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Ticket #1042: Projector flicker (Open)
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289510
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Ticket #1042: Projector flicker (Open)
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289511
+
+Page 1 of 33",
 }
 `;
 
@@ -727,10 +753,7 @@ exports[`golden tool output > notification_mark_all_read {} 1`] = `
   "requests": [
     "POST /api/v1.0/notifications/all-read",
   ],
-  "text": "{
-  "success": false,
-  "message": "Failed to mark notifications as read"
-}",
+  "text": "Failed to mark notifications as read.",
 }
 `;
 
@@ -739,10 +762,7 @@ exports[`golden tool output > notification_mark_all_read {} when IIQ reports Sta
   "requests": [
     "POST /api/v1.0/notifications/all-read",
   ],
-  "text": "{
-  "success": true,
-  "message": "All notifications marked as read"
-}",
+  "text": "All notifications marked as read.",
 }
 `;
 
@@ -751,11 +771,7 @@ exports[`golden tool output > notification_mark_read {"notification_id":"0f8fad5
   "requests": [
     "POST /api/v1.0/notifications/0f8fad5b-d9cb-469f-a165-70867728950e/read",
   ],
-  "text": "{
-  "notification_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "success": false,
-  "message": "Failed to mark notification as read"
-}",
+  "text": "Failed to mark notification 0f8fad5b-d9cb-469f-a165-70867728950e as read.",
 }
 `;
 
@@ -764,33 +780,27 @@ exports[`golden tool output > notification_mark_read {"notification_id":"0f8fad5
   "requests": [
     "POST /api/v1.0/notifications/0f8fad5b-d9cb-469f-a165-70867728950e/read",
   ],
-  "text": "{
-  "notification_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "success": true,
-  "message": "Notification marked as read"
-}",
+  "text": "Notification 0f8fad5b-d9cb-469f-a165-70867728950e marked as read.",
 }
 `;
 
 exports[`golden tool output > notification_query {} 1`] = `
 {
   "requests": [
-    "POST /api/v1.0/notifications",
+    "POST /api/v1.0/notifications?%24p=0&%24s=20",
   ],
-  "text": "{
-  "count": 1,
-  "notifications": [
-    {
-      "subject": "Golden ticket"
-    }
-  ],
-  "filters": {
-    "IncludeRead": true,
-    "IncludeArchived": false,
-    "IncludeUnarchived": true
-  },
-  "message": "Found 1 notifications"
-}",
+  "text": "Found 653 notifications (showing 2):
+
+• [Unread] Ticket assigned to you — 2026-11-20
+  Ticket #1042: Projector flicker (Open)
+  Details: Room 12 projector
+  ID: 0f8fad5b-d9cb-469f-a165-708677289503
+
+• TicketResolved — 2026-11-19
+  Ticket #1041
+  ID: 0f8fad5b-d9cb-469f-a165-708677289504
+
+Page 1 of 33",
 }
 `;
 

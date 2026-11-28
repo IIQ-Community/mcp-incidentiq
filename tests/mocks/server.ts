@@ -605,10 +605,22 @@ const additionalHandlers = [
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/notifications/unarchived', () => {
-    return HttpResponse.json([
-      { NotificationId: 'notif-1', Archived: false },
-      { NotificationId: 'notif-2', Archived: false }
-    ]);
+    return HttpResponse.json({
+      Items: [
+        { NotificationId: 'notif-1', IsArchived: false },
+        { NotificationId: 'notif-2', IsArchived: false }
+      ],
+      ItemCount: 2,
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 2 }
+    });
+  }),
+
+  http.get('https://test.incidentiq.com/api/v1.0/notifications/unread', () => {
+    return HttpResponse.json({
+      Items: [{ NotificationId: 'notif-1', IsRead: false }],
+      ItemCount: 1,
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 1 }
+    });
   }),
 
   http.post('https://test.incidentiq.com/api/v1.0/notifications/all-read', () => {

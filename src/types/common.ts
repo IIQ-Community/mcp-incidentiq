@@ -315,3 +315,23 @@ export interface IIQDeviceCollection {
   CollectedDevices?: number;
   Status?: string;
 }
+/** A notification from the /notifications list routes. Ticket notifications carry ticket context in `Attributes`. */
+export interface IIQNotification {
+  NotificationId?: string;
+  NotificationType?: string;
+  Subject?: string;
+  Details?: string;
+  IsRead?: boolean;
+  IsArchived?: boolean;
+  CreatedDate?: string;
+  Attributes?: { TicketNumber?: number | string; TicketSubject?: string; StatusName?: string };
+}
+
+/** An email sent for a ticket (GET /notifications/emails/for/ticket/{id}). `To` is a list of addresses when present. */
+export interface IIQNotificationEmail {
+  EmailId?: string;
+  Subject?: string;
+  From?: string;
+  To?: unknown;
+  CreatedDate?: string;
+}

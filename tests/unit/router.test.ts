@@ -211,6 +211,22 @@ describe('tool router', () => {
     expect(text).toMatch(/^Error: .*path segment/);
   });
 
+  it.each([
+    ['notification_query', 'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}'],
+    ['notification_get_unread', 'GET /api/v1.0/notifications/unread?$p=0&$s=20'],
+    ['notification_get_unarchived', 'GET /api/v1.0/notifications/unarchived?$p=0&$s=20'],
+  ])('%s with undefined args sends the first 20-row page', async (name, expected) => {
+    const requests: string[] = [];
+    server.use(http.all(`${BASE}/*`, async ({ request }) => {
+      const url = new URL(request.url);
+      const body = request.method === 'POST' ? ` ${JSON.stringify(await request.json())}` : '';
+      requests.push(`${request.method} ${url.pathname}${decodeURIComponent(url.search)}${body}`);
+      return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+    }));
+    await router.callTool(name, undefined as unknown as Record<string, unknown>);
+    expect(requests).toEqual([expected]);
+  });
+
   it('advertises each tool name once', () => {
     const names = router.listTools().map((tool) => tool.name);
     expect(new Set(names).size).toBe(names.length);

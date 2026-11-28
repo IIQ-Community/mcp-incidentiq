@@ -122,7 +122,38 @@ const VIEW_HANDLERS = [
   http.get(`${API}/views/users`, () => HttpResponse.json(ONE_VIEW)),
   http.get(`${API}/users/views`, () => HttpResponse.json(ONE_VIEW)),
 ];
+const nid = (n: number) => `${GUID.slice(0, -2)}${String(n).padStart(2, '0')}`;
+const pagedTotal = (rows: object[]) => ({ Items: rows, ItemCount: rows.length, Paging: { TotalRows: 653 } });
+const NOTE_UNREAD = { NotificationType: 'TicketAssigned', Subject: 'Ticket assigned to you', Details: 'Room 12 projector', IsRead: false,
+  CreatedDate: '2026-11-20T10:00:00', Attributes: { TicketNumber: 1042, TicketSubject: 'Projector flicker', StatusName: 'Open' } };
+const NOTE_READ = { NotificationType: 'TicketResolved', IsRead: true, CreatedDate: '2026-11-19T08:30:00', Attributes: { TicketNumber: 1041 } };
+// Unread rows are chosen by the decoded ($p, $s) pair; any other pair is a 500, so an unexpected request fails loudly.
+const UNREAD_PAGES: Record<string, object[]> = {
+  '0,20': [{ ...NOTE_UNREAD, NotificationId: nid(10) }, { ...NOTE_UNREAD, NotificationId: nid(11) }],
+  '1,25': [{ ...NOTE_UNREAD, NotificationId: nid(25) }, { ...NOTE_UNREAD, NotificationId: nid(26), Attributes: undefined }],
+};
+const NOTIFICATION_HANDLERS = [
+  http.get(`${API}/notifications/emails/for/ticket/:id`, () => HttpResponse.json(pagedTotal([
+    { EmailId: nid(1), Subject: 'Your ticket was updated', From: 'helpdesk@example.org', To: ['a@x.test', '  '], CreatedDate: '2026-11-21T09:00:00' },
+    { EmailId: nid(2), Subject: 'Ticket resolved', From: 'helpdesk@example.org', To: 'b@x.test', CreatedDate: '2026-11-22T09:00:00' },
+  ]))),
+  http.post(`${API}/notifications`, () => HttpResponse.json(pagedTotal([
+    { ...NOTE_UNREAD, NotificationId: nid(3) }, { ...NOTE_READ, NotificationId: nid(4) },
+  ]))),
+  http.get(`${API}/notifications/unarchived`, () => HttpResponse.json(pagedTotal([
+    { ...NOTE_UNREAD, NotificationId: nid(5) }, { ...NOTE_READ, NotificationId: nid(6) },
+  ]))),
+  http.get(`${API}/notifications/unread`, ({ request }) => {
+    const url = new URL(request.url);
+    const rows = UNREAD_PAGES[`${url.searchParams.get('$p')},${url.searchParams.get('$s')}`];
+    return rows ? HttpResponse.json(pagedTotal(rows)) : new HttpResponse(null, { status: 500 });
+  }),
+];
 const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  notification_get_ticket_emails: NOTIFICATION_HANDLERS,
+  notification_query: NOTIFICATION_HANDLERS,
+  notification_get_unread: NOTIFICATION_HANDLERS,
+  notification_get_unarchived: NOTIFICATION_HANDLERS,
   view_list_all: VIEW_HANDLERS,
   view_list_user: VIEW_HANDLERS,
   view_list_tickets: VIEW_HANDLERS,
@@ -158,6 +189,7 @@ const EXTRA_CASES: [string, Record<string, unknown>][] = [
   ['ticket_confirm_issue', { ticketId: GUID, isConfirmed: true }],
   ['asset_get_favorites', { userId: GUID, includeAll: true }],
   ['sla_get_ticket_status', { ticket_id: `${GUID.slice(0, -1)}f` }],
+  ['notification_get_unread', { pageIndex: 1, pageSize: 25 }],
 ];
 
 // Notification writes report success only when IIQ answers `StatusCode: 200`, which BODY lacks.
