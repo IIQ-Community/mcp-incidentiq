@@ -73,7 +73,6 @@ function argsFor(toolName: string): Record<string, unknown> {
 const EXTRA_CASES: [string, Record<string, unknown>][] = [
   ['ticket_unassign', { ticketId: GUID, unassignFrom: 'sla' }],
   ['ticket_unassign', { ticketId: GUID, unassignFrom: 'team' }],
-  ['purchaseorder_get_all', { status: 'pending' }],
   // Boolean args pick the endpoint; the generated args are always false, so record the true branch.
   ['ticket_set_urgency', { ticketId: GUID, isUrgent: true }],
   ['ticket_set_sensitivity', { ticketId: GUID, isSensitive: true }],

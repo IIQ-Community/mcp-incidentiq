@@ -85,96 +85,6 @@ export const teamTools: ToolDefinition[] = [
       required: ['teamId'],
     },
   },
-  {
-    name: 'team_get_agents',
-    description: 'Get all agents assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-
-  // Team Assignments
-  {
-    name: 'team_get_tickets',
-    description: 'Get all tickets assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-        includeResolved: {
-          type: 'boolean',
-          description: 'Include resolved tickets (default: false)',
-        },
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 20)',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-  {
-    name: 'team_get_locations',
-    description: 'Get all locations assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-  {
-    name: 'team_get_categories',
-    description: 'Get ticket categories handled by a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-
-  // Team Statistics
-  {
-    name: 'team_get_stats',
-    description: 'Get performance statistics for a team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-        dateFrom: {
-          type: 'string',
-          description: 'Start date for statistics (ISO format)',
-        },
-        dateTo: {
-          type: 'string',
-          description: 'End date for statistics (ISO format)',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
 ];
 
 /** Raw IIQ data for a team tool; `handleTeamTool` encodes it as the MCP result. */
@@ -212,34 +122,6 @@ async function teamData(toolName: string, args: any, client: IncidentIQClient): 
 
     case 'team_get_members': {
       return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/members`);
-    }
-
-    case 'team_get_agents': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/agents`);
-    }
-
-    case 'team_get_tickets': {
-      const params = {
-        includeResolved: args.includeResolved || false,
-        $p: 0,
-        $s: args.pageSize || 20,
-      };
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/tickets`, { params });
-    }
-
-    case 'team_get_locations': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/locations`);
-    }
-
-    case 'team_get_categories': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/categories`);
-    }
-
-    case 'team_get_stats': {
-      const params: any = {};
-      if (args.dateFrom) params.dateFrom = args.dateFrom;
-      if (args.dateTo) params.dateTo = args.dateTo;
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/stats`, { params });
     }
 
     default:

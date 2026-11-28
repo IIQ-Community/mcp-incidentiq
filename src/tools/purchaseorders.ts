@@ -2,7 +2,7 @@
  * PURCHASE ORDERS TOOLS
  * 
  * Purchase order management for K-12 districts
- * Manage POs, approvals, line items, and supplier tracking
+ * List, search and read purchase orders (IIQ has no PO line-item, history or status routes)
  */
 
 import type { IncidentIQClient } from '../api/client.js';
@@ -42,15 +42,10 @@ export const purchaseOrderTools: ToolDefinition[] = [
   // List and Search Operations
   {
     name: 'purchaseorder_get_all',
-    description: 'Get all purchase orders with optional filtering',
+    description: 'Get all purchase orders (paged)',
     inputSchema: {
       type: 'object',
       properties: {
-        status: {
-          type: 'string',
-          enum: ['pending', 'approved', 'completed', 'cancelled'],
-          description: 'Filter by purchase order status',
-        },
         pageSize: {
           type: 'number',
           description: 'Number of results per page (default: 100)',
@@ -102,47 +97,6 @@ export const purchaseOrderTools: ToolDefinition[] = [
     },
   },
 
-  // Status-specific Lists
-  {
-    name: 'purchaseorder_get_pending',
-    description: 'Get all pending purchase orders awaiting approval',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-  {
-    name: 'purchaseorder_get_approved',
-    description: 'Get all approved purchase orders',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-  {
-    name: 'purchaseorder_get_completed',
-    description: 'Get all completed purchase orders',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-
   // Individual PO Operations
   {
     name: 'purchaseorder_get',
@@ -156,113 +110,6 @@ export const purchaseOrderTools: ToolDefinition[] = [
         },
       },
       required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_items',
-    description: 'Get all line items in a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_parts',
-    description: 'Get all parts included in a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_supplier',
-    description: 'Get supplier information for a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_attachments',
-    description: 'Get all attachments for a purchase order (invoices, quotes, etc.)',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_history',
-    description: 'Get the approval and modification history of a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-
-  // Configuration
-  {
-    name: 'purchaseorder_get_statuses',
-    description: 'Get all available purchase order status options',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-  {
-    name: 'purchaseorder_get_types',
-    description: 'Get all purchase order types configured for the district',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-
-  // Analytics
-  {
-    name: 'purchaseorder_get_summary',
-    description: 'Get purchase order summary statistics',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        dateFrom: {
-          type: 'string',
-          description: 'Start date for statistics (ISO format)',
-        },
-        dateTo: {
-          type: 'string',
-          description: 'End date for statistics (ISO format)',
-        },
-      },
     },
   },
 ];
@@ -286,9 +133,6 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
         $s: args.pageSize || 100,
         $d: args.sortDirection || 'Descending',
       };
-      if (args.status) {
-        return await makeRequest('GET', `/purchaseorders/${pathSegment(args.status)}`, { params });
-      }
       return await makeRequest('GET', '/purchaseorders', { params });
     }
 
@@ -307,70 +151,8 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
       return iiqPage(matched, args.pageIndex || 0, args.pageSize || 20, truncated);
     }
 
-    case 'purchaseorder_get_pending': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/pending', { params });
-    }
-
-    case 'purchaseorder_get_approved': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/approved', { params });
-    }
-
-    case 'purchaseorder_get_completed': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/completed', { params });
-    }
-
     case 'purchaseorder_get': {
       return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}`);
-    }
-
-    case 'purchaseorder_get_items': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/items`);
-    }
-
-    case 'purchaseorder_get_parts': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/parts`);
-    }
-
-    case 'purchaseorder_get_supplier': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/supplier`);
-    }
-
-    case 'purchaseorder_get_attachments': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/attachments`);
-    }
-
-    case 'purchaseorder_get_history': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/history`);
-    }
-
-    case 'purchaseorder_get_statuses': {
-      return await makeRequest('GET', '/purchaseorders/statuses');
-    }
-
-    case 'purchaseorder_get_types': {
-      return await makeRequest('GET', '/purchaseorders/types');
-    }
-
-    case 'purchaseorder_get_summary': {
-      const params: any = {};
-      if (args.dateFrom) params.dateFrom = args.dateFrom;
-      if (args.dateTo) params.dateTo = args.dateTo;
-      return await makeRequest('GET', '/purchaseorders/summary', { params });
     }
 
     default:
