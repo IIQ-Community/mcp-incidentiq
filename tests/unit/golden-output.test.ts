@@ -149,7 +149,14 @@ const NOTIFICATION_HANDLERS = [
     return rows ? HttpResponse.json(pagedTotal(rows)) : new HttpResponse(null, { status: 500 });
   }),
 ];
+// #118 D8: the no-SLA record IIQ returns, and a PO whose Purchases is the numeric count IIQ sends.
+const TICKET_SLA_HANDLERS = [http.get(`${API}/tickets/:id/sla`, ({ params }) => HttpResponse.json({ Item: { TicketId: params.id } }))];
+const PARTS_ORDER_HANDLERS = [http.get(`${API}/purchaseorders`, () => HttpResponse.json(paged([
+  { PurchaseOrderId: GUID, PoNumber: 'PO-7', CreatedDate: '2026-03-04', PurchaseTotalCosts: 310.25, Purchases: 4, IsApproved: true, IsClosed: false },
+])))];
 const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  ticket_get_sla: TICKET_SLA_HANDLERS,
+  parts_get_orders: PARTS_ORDER_HANDLERS,
   notification_get_ticket_emails: NOTIFICATION_HANDLERS,
   notification_query: NOTIFICATION_HANDLERS,
   notification_get_unread: NOTIFICATION_HANDLERS,

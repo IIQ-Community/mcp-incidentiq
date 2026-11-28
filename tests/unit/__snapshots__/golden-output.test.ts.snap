@@ -891,9 +891,9 @@ exports[`golden tool output > parts_get_orders {} 1`] = `
   ],
   "text": "Found 1 purchase orders (showing 1):
 
-• PO 0f8fad5b
-  Status: Open | Created: N/A
-  Total: $0 | Items: 0
+• PO PO-7
+  Status: Approved | Created: 2026-03-04
+  Total: $310.25 | Purchases: 4
 
 Page 1 of 1",
 }
@@ -1219,12 +1219,7 @@ exports[`golden tool output > ticket_get_sla {"ticketId":"0f8fad5b-d9cb-469f-a16
   "requests": [
     "GET /api/v1.0/tickets/0f8fad5b-d9cb-469f-a165-70867728950e/sla",
   ],
-  "text": "SLA Information:
-Name: Not specified
-Response Time: N/A
-Resolution Time: N/A
-Status: Active
-Breached: No",
+  "text": "No SLA assigned to ticket 0f8fad5b-d9cb-469f-a165-70867728950e.",
 }
 `;
 

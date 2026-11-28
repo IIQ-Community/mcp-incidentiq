@@ -12,6 +12,7 @@
 
 import { IncidentIQClient } from '../api/client.js';
 import { pathSegment } from '../api/path.js';
+import { formatTicketSla } from './slas.js';
 import type { ToolDefinition, ToolResult } from './result.js';
 import { iiqPagingParams, iiqTotalRows } from '../api/paging.js';
 import {
@@ -582,37 +583,9 @@ ID: ${ticket.TicketId}`,
         };
       }
       
-      case 'ticket_get_sla': {
-        const response = await client.request<any>({
-          method: 'GET',
-          url: `/tickets/${pathSegment(args.ticketId)}/sla`,
-        });
-        
-        if (!response) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'No SLA information found for this ticket.',
-              },
-            ],
-          };
-        }
-        
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `SLA Information:
-Name: ${response.Name || 'Not specified'}
-Response Time: ${response.ResponseTime || 'N/A'}
-Resolution Time: ${response.ResolutionTime || 'N/A'}
-Status: ${response.Status || 'Active'}
-Breached: ${response.IsBreached ? 'Yes' : 'No'}`,
-            },
-          ],
-        };
-      }
+      case 'ticket_get_sla':
+        // #118 D8: shares sla_get_ticket_status's rule, so a TicketId-only record reads as "no SLA".
+        return formatTicketSla(args.ticketId, await client.getTicketSLA(args.ticketId));
       
       // Status Updates
       case 'ticket_update_status': {
