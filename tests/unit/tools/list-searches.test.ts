@@ -26,8 +26,6 @@ function listHandler(path: string, rows: object[]) {
 /** Live IIQ rejects POST searches on these resources with 405 (verified 2026-11-06). */
 const postRejected = (path: string) => http.post(`${BASE}${path}`, () => new HttpResponse(null, { status: 405 }));
 
-const json = (result: { content: Array<{ text: string }> }) => JSON.parse(result.content[0].text);
-
 describe('team_search', () => {
   beforeEach(() =>
     server.use(
@@ -41,15 +39,30 @@ describe('team_search', () => {
   );
 
   it('filters the team list by name or description', async () => {
-    const result = json(await handleTeamTool('team_search', { searchText: 'chromebook' }, testClient()));
-    expect(result.Items.map((t: any) => t.TeamId)).toEqual(['t2']);
-    expect(result.Paging.TotalRows).toBe(1);
+    const text = (await handleTeamTool('team_search', { searchText: 'chromebook' }, testClient())).content[0].text;
+    expect(text).toBe('Found 1 teams (showing 1):\n\n• Device Repair\n  Description: Chromebook depot\n  ID: t2\n\nPage 1 of 1');
   });
 
   it('pages the filtered list', async () => {
-    const result = json(await handleTeamTool('team_search', { pageSize: 2, pageIndex: 1 }, testClient()));
-    expect(result.Items.map((t: any) => t.TeamId)).toEqual(['t3']);
-    expect(result.Paging).toMatchObject({ PageIndex: 1, PageSize: 2, PageCount: 2, TotalRows: 3 });
+    const text = (await handleTeamTool('team_search', { pageSize: 2, pageIndex: 1 }, testClient())).content[0].text;
+    expect(text).toBe('Found 3 teams (showing 1):\n\n• Help Desk\n  Description: Tier 1 phones\n  ID: t3\n\nPage 2 of 2');
+  });
+
+  it('says when nothing matches', async () => {
+    const text = (await handleTeamTool('team_search', { searchText: 'zzz' }, testClient())).content[0].text;
+    expect(text).toBe('No teams match your search.');
+  });
+
+  it('notes when the team list was too large to read completely', async () => {
+    // Every page comes back full, so iiqListAll stops at its page cap and reports truncation.
+    server.use(http.get(`${BASE}/teams/all`, ({ request }) => {
+      const s = Number(new URL(request.url).searchParams.get('$s'));
+      const items = Array.from({ length: s }, (_, i) => ({ TeamId: `t${i}`, TeamName: 'Bulk Team' }));
+      return HttpResponse.json({ Items: items, ItemCount: s, Paging: { TotalRows: 50000 } });
+    }));
+    const text = (await handleTeamTool('team_search', { pageSize: 1 }, testClient())).content[0].text;
+    expect(text).toMatch(/^Found 10000 teams \(showing 1\):/);
+    expect(text.endsWith('Note: the full list was too large to read completely; results may be incomplete.')).toBe(true);
   });
 });
 
@@ -65,22 +78,26 @@ describe('purchaseorder_search', () => {
     )
   );
 
+  const poText = async (args: object) => (await handlePurchaseOrderTool('purchaseorder_search', args, testClient())).content[0].text;
+  const ids = (text: string) => [...text.matchAll(/^  ID: (\S+)$/gm)].map((m) => m[1]);
+
   it('filters by text in the PO number or notes', async () => {
-    expect(json(await handlePurchaseOrderTool('purchaseorder_search', { searchText: 'projector' }, testClient())).Items.map((p: any) => p.PurchaseOrderId)).toEqual(['po2']);
-    expect(json(await handlePurchaseOrderTool('purchaseorder_search', { searchText: '2026-001' }, testClient())).Items.map((p: any) => p.PurchaseOrderId)).toEqual(['po1']);
+    expect(ids(await poText({ searchText: 'projector' }))).toEqual(['po2']);
+    expect(ids(await poText({ searchText: '2026-001' }))).toEqual(['po1']);
   });
 
   it('maps status onto IsApproved/IsClosed', async () => {
-    const ids = async (status: string) =>
-      json(await handlePurchaseOrderTool('purchaseorder_search', { status }, testClient())).Items.map((p: any) => p.PurchaseOrderId);
-    expect(await ids('pending')).toEqual(['po1']);
-    expect(await ids('approved')).toEqual(['po2']);
-    expect(await ids('completed')).toEqual(['po3']);
+    expect(ids(await poText({ status: 'pending' }))).toEqual(['po1']);
+    expect(ids(await poText({ status: 'approved' }))).toEqual(['po2']);
+    expect(ids(await poText({ status: 'completed' }))).toEqual(['po3']);
   });
 
   it('filters by creation date range', async () => {
-    const result = json(await handlePurchaseOrderTool('purchaseorder_search', { dateFrom: '2026-01-01', dateTo: '2026-02-01' }, testClient()));
-    expect(result.Items.map((p: any) => p.PurchaseOrderId)).toEqual(['po1']);
+    const text = await poText({ dateFrom: '2026-01-01', dateTo: '2026-02-01' });
+    expect(text).toBe(
+      'Found 1 purchase orders (showing 1):\n\n• PO PO-2026-001 — Not approved, Open\n  Created: 2026-01-10\n' +
+      '  Notes: Chromebook screens\n  ID: po1\n\nPage 1 of 1'
+    );
   });
 
   it('treats both date bounds as inclusive whole days', async () => {
@@ -91,17 +108,20 @@ describe('purchaseorder_search', () => {
         { PurchaseOrderId: 'after', PoNumber: 'PO-3', CreatedDate: '2026-02-02T00:01:00' },
       ])
     );
-    const result = json(await handlePurchaseOrderTool('purchaseorder_search', { dateFrom: '2026-01-01', dateTo: '2026-02-01' }, testClient()));
-    expect(result.Items.map((p: any) => p.PurchaseOrderId)).toEqual(['late', 'early']);
+    expect(ids(await poText({ dateFrom: '2026-01-01', dateTo: '2026-02-01' }))).toEqual(['late', 'early']);
+  });
+
+  it('says when nothing matches', async () => {
+    expect(await poText({ searchText: 'zzz' })).toBe('No purchase orders match your search.');
   });
 
   it('flags the result when the PO list was too large to read completely', async () => {
     // 10 full pages of 1000 with more remaining hits the iiqListAll cap.
     const rows = Array.from({ length: 10_500 }, (_, i) => ({ PurchaseOrderId: `po${i}`, PoNumber: `PO-${i}` }));
     server.use(listHandler('/purchaseorders', rows));
-    const result = json(await handlePurchaseOrderTool('purchaseorder_search', {}, testClient()));
-    expect(result.Truncated).toBe(true);
-    expect(result.Paging.TotalRows).toBe(10_000);
+    const text = await poText({});
+    expect(text).toMatch(/^Found 10000 purchase orders \(showing 20\):/);
+    expect(text.endsWith('Note: the full list was too large to read completely; results may be incomplete.')).toBe(true);
   });
 });
 

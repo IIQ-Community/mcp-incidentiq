@@ -7,7 +7,7 @@
  * the code before the refactor; any change to it is a behaviour change, not a refresh.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type RequestHandler } from 'msw';
 import { setupServer } from 'msw/node';
 import { createToolRouter } from '../../src/router';
 
@@ -62,6 +62,123 @@ function valueFor(key: string, schema: Schema): unknown {
 
 const router = createToolRouter();
 
+const API = 'https://test.incidentiq.com/api/v1.0';
+const paged = (rows: object[]) => ({ Items: rows, ItemCount: rows.length, Paging: { TotalRows: rows.length, PageIndex: 0, PageCount: 1 } });
+
+// #118: realistic per-tool IIQ shapes for the modules that format their own text. Applied with
+// server.use() inside record() and reset after it, so a fixture never reaches another tool's entry
+// (/purchaseorders and /tickets/:id/sla are shared with parts and tickets). ROW/BODY stay unchanged.
+const TEAMS = [
+  { TeamId: GUID, TeamName: 'Golden Team', MembersCount: 6, Description: 'Chromebook depot', CreatedByName: 'Pat Admin',
+    IsAssignable: true, CreatedDate: '2024-08-01T09:15:00' },
+  { TeamId: `${GUID.slice(0, -1)}1`, TeamName: 'Sparse Team', MembersCount: 1, IsAssignable: false, CreatedDate: '2024-08-02T00:00:00' },
+];
+const TEAM_HANDLERS = [
+  http.get(`${API}/teams/all`, () => HttpResponse.json(paged(TEAMS))),
+  http.get(`${API}/teams/:id/members`, () => HttpResponse.json(paged([
+    { UserId: GUID, Name: 'Gold Row', Email: 'gold.row@example.org', LocationName: 'Golden School', Role: { Name: 'Agent' } },
+    { UserId: `${GUID.slice(0, -1)}1`, Name: 'Sparse Member' },
+  ]))),
+  http.get(`${API}/teams/:id`, () => HttpResponse.json({ Item: TEAMS[0] })),
+];
+const POS = [
+  { PurchaseOrderId: GUID, PoNumber: 'PO-1', IsApproved: true, IsClosed: false, Budget: 5000, BudgetUsed: 1250.5,
+    BudgetRemaining: 3749.5, Purchases: 4, PurchaseTotalCosts: 1250.5, Notes: 'Chromebook screens',
+    CreatedByUser: { Name: 'Pat Admin' }, CreatedDate: '2026-01-10T08:00:00' },
+  { PurchaseOrderId: `${GUID.slice(0, -1)}1`, PoNumber: 'PO-2', IsApproved: false, IsClosed: false, Budget: 0, Purchases: 0,
+    CreatedDate: '2026-02-03T00:00:00' },
+];
+// parts_get_orders also reads /purchaseorders but keeps the catch-all, so these apply to the PO tools only.
+const PO_HANDLERS = [
+  http.get(`${API}/purchaseorders`, () => HttpResponse.json(paged(POS))),
+  http.get(`${API}/purchaseorders/:id`, () => HttpResponse.json({ Item: POS[0] })),
+];
+// The extra sla_get_ticket_status case asks for ticket ...950f, whose SLA record has fields.
+const SLA_TICKET = `${GUID.slice(0, -1)}f`;
+const SLA_HANDLERS = [
+  http.get(`${API}/slas`, () => HttpResponse.json(paged([
+    { SlaId: GUID, Name: 'Standard', IsActive: true, Description: 'Business hours' },
+    { SlaId: `${GUID.slice(0, -1)}1`, Name: 'Legacy', IsActive: false, Description: '' },
+  ]))),
+  http.get(`${API}/metrics/types`, () => HttpResponse.json(paged([{ MetricTypeId: GUID, Name: 'Response' }]))),
+  http.get(`${API}/metrics`, () => HttpResponse.json(paged([
+    { MetricId: GUID, Name: 'First response', Value: 4, Unit: 'hours', IsActive: true },
+    { MetricId: `${GUID.slice(0, -1)}1`, Name: 'Resolution', Value: 0, IsActive: false },
+  ]))),
+  http.get(`${API}/tickets/:id/sla`, ({ params }) => HttpResponse.json(params.id === SLA_TICKET
+    ? { Item: { TicketId: SLA_TICKET, SlaName: 'Standard', IsBreached: false } }
+    : { Item: { TicketId: params.id } })),
+];
+// "My Open Tickets" was one of the old invented suggestions: here it is a real returned view.
+const ONE_VIEW = paged([{ ViewId: GUID, Name: 'Golden View', PageSize: 25, Columns: [{ Field: 'Name' }], Filters: [] }]);
+const VIEW_HANDLERS = [
+  http.get(`${API}/views`, () => HttpResponse.json(paged([
+    { ViewId: GUID, Name: 'My Open Tickets', ViewTypeId: 1, PageSize: 50, Sort: { Field: 'CreatedDate', Direction: 'Descending' },
+      Filters: [{ Facet: 'status' }], Columns: [1, 2, 3, 4, 5, 6].map((n) => ({ Field: `Column${n}` })) },
+    { ViewId: `${GUID.slice(0, -1)}1`, Name: 'N/A report', ViewTypeId: 1, PageSize: 25, Columns: [{ Field: 'A' }, { Field: 'B' }] },
+  ]))),
+  http.get(`${API}/views/tickets`, () => HttpResponse.json(paged([]))),
+  http.get(`${API}/views/assets`, () => HttpResponse.json(ONE_VIEW)),
+  http.get(`${API}/views/users`, () => HttpResponse.json(ONE_VIEW)),
+  http.get(`${API}/users/views`, () => HttpResponse.json(ONE_VIEW)),
+];
+const nid = (n: number) => `${GUID.slice(0, -2)}${String(n).padStart(2, '0')}`;
+const pagedTotal = (rows: object[]) => ({ Items: rows, ItemCount: rows.length, Paging: { TotalRows: 653 } });
+const NOTE_UNREAD = { NotificationType: 'TicketAssigned', Subject: 'Ticket assigned to you', Details: 'Room 12 projector', IsRead: false,
+  CreatedDate: '2026-11-20T10:00:00', Attributes: { TicketNumber: 1042, TicketSubject: 'Projector flicker', StatusName: 'Open' } };
+const NOTE_READ = { NotificationType: 'TicketResolved', IsRead: true, CreatedDate: '2026-11-19T08:30:00', Attributes: { TicketNumber: 1041 } };
+// Unread rows are chosen by the decoded ($p, $s) pair; any other pair is a 500, so an unexpected request fails loudly.
+const UNREAD_PAGES: Record<string, object[]> = {
+  '0,20': [{ ...NOTE_UNREAD, NotificationId: nid(10) }, { ...NOTE_UNREAD, NotificationId: nid(11) }],
+  '1,25': [{ ...NOTE_UNREAD, NotificationId: nid(25) }, { ...NOTE_UNREAD, NotificationId: nid(26), Attributes: undefined }],
+};
+const NOTIFICATION_HANDLERS = [
+  http.get(`${API}/notifications/emails/for/ticket/:id`, () => HttpResponse.json(pagedTotal([
+    { EmailId: nid(1), Subject: 'Your ticket was updated', From: 'helpdesk@example.org', To: ['a@x.test', '  '], CreatedDate: '2026-11-21T09:00:00' },
+    { EmailId: nid(2), Subject: 'Ticket resolved', From: 'helpdesk@example.org', To: 'b@x.test', CreatedDate: '2026-11-22T09:00:00' },
+  ]))),
+  http.post(`${API}/notifications`, () => HttpResponse.json(pagedTotal([
+    { ...NOTE_UNREAD, NotificationId: nid(3) }, { ...NOTE_READ, NotificationId: nid(4) },
+  ]))),
+  http.get(`${API}/notifications/unarchived`, () => HttpResponse.json(pagedTotal([
+    { ...NOTE_UNREAD, NotificationId: nid(5) }, { ...NOTE_READ, NotificationId: nid(6) },
+  ]))),
+  http.get(`${API}/notifications/unread`, ({ request }) => {
+    const url = new URL(request.url);
+    const rows = UNREAD_PAGES[`${url.searchParams.get('$p')},${url.searchParams.get('$s')}`];
+    return rows ? HttpResponse.json(pagedTotal(rows)) : new HttpResponse(null, { status: 500 });
+  }),
+];
+// #118 D8: the no-SLA record IIQ returns, and a PO whose Purchases is the numeric count IIQ sends.
+const TICKET_SLA_HANDLERS = [http.get(`${API}/tickets/:id/sla`, ({ params }) => HttpResponse.json({ Item: { TicketId: params.id } }))];
+const PARTS_ORDER_HANDLERS = [http.get(`${API}/purchaseorders`, () => HttpResponse.json(paged([
+  { PurchaseOrderId: GUID, PoNumber: 'PO-7', CreatedDate: '2026-03-04', PurchaseTotalCosts: 310.25, Purchases: 4, IsApproved: true, IsClosed: false },
+])))];
+const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  ticket_get_sla: TICKET_SLA_HANDLERS,
+  parts_get_orders: PARTS_ORDER_HANDLERS,
+  notification_get_ticket_emails: NOTIFICATION_HANDLERS,
+  notification_query: NOTIFICATION_HANDLERS,
+  notification_get_unread: NOTIFICATION_HANDLERS,
+  notification_get_unarchived: NOTIFICATION_HANDLERS,
+  view_list_all: VIEW_HANDLERS,
+  view_list_user: VIEW_HANDLERS,
+  view_list_tickets: VIEW_HANDLERS,
+  view_list_assets: VIEW_HANDLERS,
+  view_list_users: VIEW_HANDLERS,
+  sla_list: SLA_HANDLERS,
+  sla_get_metrics: SLA_HANDLERS,
+  sla_get_metric_types: SLA_HANDLERS,
+  sla_get_ticket_status: SLA_HANDLERS,
+  purchaseorder_get_all: PO_HANDLERS,
+  purchaseorder_search: PO_HANDLERS,
+  purchaseorder_get: PO_HANDLERS,
+  team_get_all: TEAM_HANDLERS,
+  team_search: TEAM_HANDLERS,
+  team_get: TEAM_HANDLERS,
+  team_get_members: TEAM_HANDLERS,
+};
+
 function argsFor(toolName: string): Record<string, unknown> {
   const tool = router.listTools().find((t) => t.name === toolName)!;
   const properties = (tool.inputSchema.properties ?? {}) as Record<string, Schema>;
@@ -73,12 +190,13 @@ function argsFor(toolName: string): Record<string, unknown> {
 const EXTRA_CASES: [string, Record<string, unknown>][] = [
   ['ticket_unassign', { ticketId: GUID, unassignFrom: 'sla' }],
   ['ticket_unassign', { ticketId: GUID, unassignFrom: 'team' }],
-  ['purchaseorder_get_all', { status: 'pending' }],
   // Boolean args pick the endpoint; the generated args are always false, so record the true branch.
   ['ticket_set_urgency', { ticketId: GUID, isUrgent: true }],
   ['ticket_set_sensitivity', { ticketId: GUID, isSensitive: true }],
   ['ticket_confirm_issue', { ticketId: GUID, isConfirmed: true }],
   ['asset_get_favorites', { userId: GUID, includeAll: true }],
+  ['sla_get_ticket_status', { ticket_id: `${GUID.slice(0, -1)}f` }],
+  ['notification_get_unread', { pageIndex: 1, pageSize: 25 }],
 ];
 
 // Notification writes report success only when IIQ answers `StatusCode: 200`, which BODY lacks.
@@ -116,26 +234,45 @@ describe('golden tool output', () => {
   });
 
   it.each(cases)('%s %j', async (name, args) => {
-    expect(await record(name, args)).toMatchSnapshot();
+    const result = await record(name, args);
+    expectNoRawJson(name, result.text);
+    expect(result).toMatchSnapshot();
   });
 
   it.each(WRITE_SUCCESS_CASES)('%s %j when IIQ reports StatusCode 200', async (name, args) => {
     server.use(http.post('https://test.incidentiq.com/api/v1.0/notifications/*', () => HttpResponse.json({ StatusCode: 200 })));
     try {
-      expect(await record(name, args)).toMatchSnapshot();
+      const result = await record(name, args);
+      expectNoRawJson(name, result.text);
+      expect(result).toMatchSnapshot();
     } finally {
       server.resetHandlers();
     }
   });
 });
 
+// #118 criterion 2: the 5 modules that used to print raw JSON must print readable text for every recorded case.
+const TEXT_MODULES = /^(team_|purchaseorder_|sla_|view_|notification_)/;
+function expectNoRawJson(name: string, text: string): void {
+  if (!TEXT_MODULES.test(name)) return;
+  expect(text.trim(), `${name} printed nothing`).not.toBe('');
+  expect(text, `${name} failed`).not.toMatch(/^(Error:|THROWN:)/);
+  expect(text.trimStart(), `${name} printed raw JSON`).not.toMatch(/^[{[]/);
+  expect(text, `${name} printed [object Object]`).not.toContain('[object Object]');
+  expect(text, `${name} printed undefined`).not.toMatch(/\bundefined\b/);
+}
+
 async function record(name: string, args: Record<string, unknown>): Promise<{ text: string; requests: string[] }> {
   requests.length = 0;
+  const fixtures = CASE_FIXTURES[name];
+  if (fixtures) server.use(...fixtures);
   let text: string;
   try {
     text = (await router.callTool(name, args)).content.map((c) => c.text).join('\n');
   } catch (error) {
     text = `THROWN: ${(error as Error).message}`;
+  } finally {
+    if (fixtures) server.resetHandlers();
   }
   return { text, requests: [...requests] };
 }

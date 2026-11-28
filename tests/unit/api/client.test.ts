@@ -358,6 +358,24 @@ describe('IncidentIQClient', () => {
         const sla = await client.getTicketSLA('ticket-123');
         expect(sla).toBeDefined();
       });
+
+      // #118: unwrap IIQ's { Item } envelope; anything that is not one record is "no SLA record".
+      it.each([
+        ['{ Item: null }', { Item: null }, null],
+        ['{ Item: [array] }', { Item: ['value'] }, null],
+        ['a top-level array', [{ TicketId: 't1' }], null],
+        ['a null body', null, null],
+        ['{ Item: record }', { Item: { TicketId: 't1', SlaName: 'Standard' } }, { TicketId: 't1', SlaName: 'Standard' }],
+        ['a bare record', { TicketId: 't1', SlaName: 'Standard' }, { TicketId: 't1', SlaName: 'Standard' }],
+      ])('getTicketSLA returns the record or null for %s', async (_label, body, expected) => {
+        server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => HttpResponse.json(body)));
+        expect(await client.getTicketSLA('t1')).toEqual(expected);
+      });
+
+      it('getTicketSLA returns null for an empty body', async () => {
+        server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => new HttpResponse(null, { status: 200 })));
+        expect(await client.getTicketSLA('t1')).toBeNull();
+      });
     });
 
     describe('View Management', () => {
@@ -389,13 +407,42 @@ describe('IncidentIQClient', () => {
       });
 
       it('should query notifications', async () => {
-        const notifications = await client.queryNotifications();
-        expect(Array.isArray(notifications)).toBe(true);
+        const response = await client.queryNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
       });
 
       it('should get unarchived notifications', async () => {
-        const notifications = await client.getUnarchivedNotifications();
-        expect(Array.isArray(notifications)).toBe(true);
+        const response = await client.getUnarchivedNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
+      });
+
+      it('should get unread notifications', async () => {
+        const response = await client.getUnreadNotifications();
+        expect(Array.isArray(response.Items)).toBe(true);
+      });
+
+      // #118: IIQ pages these lists only by $p/$s in the query string; it ignores body Paging.
+      it('sends paging as $p/$s and the default query filters', async () => {
+        const seen: Array<{ method: string; p: string | null; s: string | null; body?: unknown }> = [];
+        const record = async (request: Request) => {
+          const url = new URL(request.url);
+          seen.push({ method: request.method, p: url.searchParams.get('$p'), s: url.searchParams.get('$s'),
+            ...(request.method === 'POST' ? { body: await request.json() } : {}) });
+          return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+        };
+        server.use(
+          http.post('https://test.incidentiq.com/api/v1.0/notifications', ({ request }) => record(request)),
+          http.get('https://test.incidentiq.com/api/v1.0/notifications/unread', ({ request }) => record(request)),
+          http.get('https://test.incidentiq.com/api/v1.0/notifications/unarchived', ({ request }) => record(request)),
+        );
+        await client.queryNotifications(undefined, { pageIndex: 2, pageSize: 25 });
+        await client.getUnreadNotifications({ pageIndex: 1, pageSize: 10 });
+        await client.getUnarchivedNotifications();
+        expect(seen).toEqual([
+          { method: 'POST', p: '2', s: '25', body: { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true } },
+          { method: 'GET', p: '1', s: '10' },
+          { method: 'GET', p: null, s: null },
+        ]);
       });
 
       it('should mark all notifications read', async () => {

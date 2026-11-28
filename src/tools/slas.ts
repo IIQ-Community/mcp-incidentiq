@@ -4,7 +4,8 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { isPresent, lines, shown } from '../api/format.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for SLA tracking. */
 export const slaTools: ToolDefinition[] = [
@@ -48,79 +49,58 @@ export const slaTools: ToolDefinition[] = [
   }
 ];
 
-async function listSLAs(client: IncidentIQClient): Promise<unknown> {
-  const slas = await client.getSLAs();
+interface Sla { SlaId?: string; Name?: string; IsActive?: boolean; Description?: string }
+interface SlaMetric { MetricId?: string; Name?: string; Value?: number; Unit?: string }
+interface SlaMetricType { MetricTypeId?: string; Name?: string }
 
-  if (!slas || slas.length === 0) {
-    return {
-      message: 'No SLAs configured in the system',
-      count: 0,
-      slas: []
-    };
-  }
+const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
 
-  return {
-    count: slas.length,
-    slas: slas,
-    message: 'Retrieved configured SLAs'
-  };
+/** `Title (n):` then the rows, or `emptyText` when there are none. */
+function listText<T>(rows: T[], title: string, emptyText: string, render: (row: T) => string): ToolResult {
+  return textResult(rows.length ? `${title} (${rows.length}):\n\n${rows.map(render).join('\n\n')}` : emptyText);
 }
 
-async function getMetrics(client: IncidentIQClient): Promise<unknown> {
-  const metrics = await client.getSLAMetrics();
-
-  return {
-    count: metrics.length,
-    metrics: metrics,
-    message: metrics.length > 0 ? 'Retrieved SLA metrics' : 'No SLA metrics found'
-  };
+function slaRow(sla: Sla): string {
+  const state = typeof sla.IsActive === 'boolean' ? ` — ${sla.IsActive ? 'Active' : 'Inactive'}` : '';
+  return lines([`• ${nameOf(sla.Name)}${state}`, shown(sla.Description) && `  Description: ${shown(sla.Description)}`, idLine(sla.SlaId)]);
 }
 
-async function getMetricTypes(client: IncidentIQClient): Promise<unknown> {
-  const types = await client.getSLAMetricTypes();
-
-  return {
-    count: types.length,
-    types: types,
-    available_types: types.map((t: any) => t.Name || t.MetricTypeName),
-    message: 'Retrieved SLA metric types'
-  };
+function metricRow(metric: SlaMetric): string {
+  // Value and Unit print independently: each only when IIQ sent it.
+  const value = typeof metric.Value === 'number' && Number.isFinite(metric.Value) ? String(metric.Value) : undefined;
+  const summary = [value, shown(metric.Unit)].filter((part) => part !== undefined).join(' ');
+  return lines([`• ${nameOf(metric.Name)}${summary ? ` — ${summary}` : ''}`, idLine(metric.MetricId)]);
 }
 
-async function getTicketSLA(args: any, client: IncidentIQClient): Promise<unknown> {
-  if (!args.ticket_id) {
-    throw new Error('ticket_id is required');
-  }
-
-  const slaStatus = await client.getTicketSLA(args.ticket_id);
-
-  if (!slaStatus) {
-    return {
-      ticket_id: args.ticket_id,
-      has_sla: false,
-      message: 'No SLA assigned to this ticket'
-    };
-  }
-
-  return {
-    ticket_id: args.ticket_id,
-    has_sla: true,
-    sla_status: slaStatus,
-    message: 'Retrieved ticket SLA status'
-  };
+function metricTypeRow(type: SlaMetricType): string {
+  return lines([`• ${nameOf(type.Name)}`, idLine(type.MetricTypeId)]);
 }
 
-/** Raw IIQ data for an SLA tool; `handleSlaTool` encodes it as the MCP result. */
-async function slaData(name: string, args: any, client: IncidentIQClient): Promise<unknown> {
+/**
+ * D2 (#118): a ticket has an SLA only when its record carries a present scalar field besides TicketId.
+ * IIQ answers `{ Item: { TicketId } }` for tickets without one, so that must read as "no SLA".
+ */
+export function formatTicketSla(ticketId: string, record: Record<string, unknown> | null): ToolResult {
+  const fields = Object.entries(record ?? {})
+    .filter(([key, value]) => key !== 'TicketId' && isPresent(value))
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (!fields.length) return textResult(`No SLA assigned to ticket ${ticketId}.`);
+  const body = fields.map(([key, value]) => `${key}: ${typeof value === 'string' ? value.trim() : String(value)}`).join('\n');
+  return textResult(`SLA for ticket ${ticketId}:\n${body}`);
+}
+
+async function slaResult(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   switch (name) {
     case 'sla_list':
-      return listSLAs(client);
+      return listText<Sla>(await client.getSLAs(), 'SLAs', 'No SLAs configured.', slaRow);
     case 'sla_get_metrics':
-      return getMetrics(client);
+      return listText<SlaMetric>(await client.getSLAMetrics(), 'SLA metrics', 'No SLA metrics found.', metricRow);
     case 'sla_get_metric_types':
-      return getMetricTypes(client);
+      return listText<SlaMetricType>(await client.getSLAMetricTypes(), 'SLA metric types', 'No SLA metric types found.', metricTypeRow);
     case 'sla_get_ticket_status':
-      return getTicketSLA(args, client);
+      if (!args.ticket_id) throw new Error('ticket_id is required');
+      return formatTicketSla(args.ticket_id, await client.getTicketSLA(args.ticket_id));
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -128,7 +108,7 @@ async function slaData(name: string, args: any, client: IncidentIQClient): Promi
 
 export async function handleSlaTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await slaData(name, args, client));
+    return await slaResult(name, args ?? {}, client);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }

@@ -12,6 +12,7 @@ afterAll(() => server.close());
 
 describe('tool router', () => {
   const router = createToolRouter();
+  const TICKET = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
   it('routes every advertised tool to a handler', () => {
     const unroutable = router
@@ -63,8 +64,48 @@ describe('tool router', () => {
     ];
     const names = new Set(router.listTools().map((tool) => tool.name));
     expect(added.filter((name) => !names.has(name))).toEqual([]);
-    // 159 before #98, minus the 40 removed (119); plus the 6 analytics tools registered for #112.
-    expect(names.size).toBe(125);
+    // 159 before #98, minus the 40 removed (119); plus the 6 analytics tools registered for #112 (125);
+    // minus the 16 team/PO tools whose routes 404 in production (#118).
+    expect(names.size).toBe(109);
+  });
+
+  // #118: these routes return an empty 404 in production (the same as a made-up URL).
+  const REMOVED_118 = [
+    'team_get_agents', 'team_get_tickets', 'team_get_locations', 'team_get_categories', 'team_get_stats',
+    'purchaseorder_get_pending', 'purchaseorder_get_approved', 'purchaseorder_get_completed',
+    'purchaseorder_get_statuses', 'purchaseorder_get_types', 'purchaseorder_get_summary',
+    'purchaseorder_get_items', 'purchaseorder_get_parts', 'purchaseorder_get_supplier',
+    'purchaseorder_get_attachments', 'purchaseorder_get_history',
+  ];
+
+  it('no longer advertises the 16 team/PO tools IIQ has no route for (#118)', () => {
+    const names = new Set(router.listTools().map((tool) => tool.name));
+    expect(REMOVED_118).toHaveLength(16);
+    expect(REMOVED_118.filter((name) => names.has(name))).toEqual([]);
+  });
+
+  it.each(REMOVED_118)('%s is unknown to its module and calls nothing', async (name) => {
+    const paths: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json({ Items: [] });
+    }));
+    const text = (await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET })).content[0]?.text ?? '';
+    const module = name.startsWith('team_') ? 'team' : 'purchase order';
+    expect(text).toBe(`Error: Unknown ${module} tool: ${name}`);
+    expect(paths).toEqual([]);
+  });
+
+  it('purchaseorder_get_all has no status filter and always lists /purchaseorders', async () => {
+    const tool = router.listTools().find((t) => t.name === 'purchaseorder_get_all')!;
+    expect(Object.keys((tool.inputSchema.properties ?? {}) as object)).not.toContain('status');
+    const requests: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      requests.push(`${request.method} ${new URL(request.url).pathname}`);
+      return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+    }));
+    await router.callTool('purchaseorder_get_all', { status: 'pending' });
+    expect(requests).toEqual(['GET /api/v1.0/purchaseorders']);
   });
 
   it('advertises the 6 analytics tools IIQ backs and none of the 5 it cannot (#112)', () => {
@@ -148,7 +189,6 @@ describe('tool router', () => {
 
   // #116: each value a ticket tool interpolates into a URL path is its own segment, so each is
   // checked alone while the other args stay valid.
-  const TICKET = '0f8fad5b-d9cb-469f-a165-70867728950e';
   it.each([
     ['ticket_get', { ticketId: '..' }],
     ['ticket_update_status', { ticketId: TICKET, status: '..' }],
@@ -157,7 +197,6 @@ describe('tool router', () => {
     ['ticket_get_wizards_by_site', { siteId: '..' }],
     ['team_get', { teamId: '..' }],
     ['purchaseorder_get', { purchaseOrderId: '..' }],
-    ['purchaseorder_get_all', { status: '..' }],
     ['sla_get_ticket_status', { ticket_id: '..' }],
     ['notification_get_ticket_emails', { ticket_id: '..' }],
     ['notification_mark_read', { notification_id: '..' }],
@@ -170,6 +209,22 @@ describe('tool router', () => {
     const text = (await router.callTool(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/^Error: .*path segment/);
+  });
+
+  it.each([
+    ['notification_query', 'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}'],
+    ['notification_get_unread', 'GET /api/v1.0/notifications/unread?$p=0&$s=20'],
+    ['notification_get_unarchived', 'GET /api/v1.0/notifications/unarchived?$p=0&$s=20'],
+  ])('%s with undefined args sends the first 20-row page', async (name, expected) => {
+    const requests: string[] = [];
+    server.use(http.all(`${BASE}/*`, async ({ request }) => {
+      const url = new URL(request.url);
+      const body = request.method === 'POST' ? ` ${JSON.stringify(await request.json())}` : '';
+      requests.push(`${request.method} ${url.pathname}${decodeURIComponent(url.search)}${body}`);
+      return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+    }));
+    await router.callTool(name, undefined as unknown as Record<string, unknown>);
+    expect(requests).toEqual([expected]);
   });
 
   it('advertises each tool name once', () => {
@@ -191,10 +246,10 @@ describe('tool router', () => {
     expect(result.content).toEqual([{ type: 'text', text: 'No parts found in inventory.' }]);
   });
 
-  it('JSON-encodes raw handler data', async () => {
+  it('passes SLA text through unchanged', async () => {
     server.use(http.get(`${BASE}/slas`, () => HttpResponse.json({ Items: [{ Name: 'Standard' }] })));
     const result = await router.callTool('sla_list', {});
-    expect(result.content[0].text).toContain('Standard');
+    expect(result.content).toEqual([{ type: 'text', text: 'SLAs (1):\n\n• Standard' }]);
   });
 
   it('analytics tools use the client the router was built with', async () => {

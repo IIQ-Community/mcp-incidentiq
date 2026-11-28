@@ -458,3 +458,19 @@ describe('ticket_search facet filtering', () => {
     expect(text).not.toBe('No tickets found matching your search criteria.');
   });
 });
+// #118 D8: IIQ answers { Item: { TicketId } } for a ticket with no SLA; that used to print "Status: Active".
+describe('ticket_get_sla', () => {
+  const TICKET = '77777777-7777-4777-8777-777777777777';
+  const SLA_URL = `https://test.incidentiq.com/api/v1.0/tickets/${TICKET}/sla`;
+  const run = async () => (await handleTicketTool('ticket_get_sla', { ticketId: TICKET }, testClient())).content[0].text;
+
+  it('reports no SLA for the TicketId-only record', async () => {
+    server.use(http.get(SLA_URL, () => HttpResponse.json({ Item: { TicketId: TICKET } })));
+    expect(await run()).toBe(`No SLA assigned to ticket ${TICKET}.`);
+  });
+
+  it('lists the assigned SLA fields', async () => {
+    server.use(http.get(SLA_URL, () => HttpResponse.json({ Item: { TicketId: TICKET, SlaName: 'Standard', IsBreached: true } })));
+    expect(await run()).toBe(`SLA for ticket ${TICKET}:\nIsBreached: true\nSlaName: Standard`);
+  });
+});

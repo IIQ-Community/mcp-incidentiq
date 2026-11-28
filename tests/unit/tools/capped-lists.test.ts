@@ -81,13 +81,13 @@ describe('user_get_all_agents', () => {
 describe('parts_get_orders', () => {
   const run = (args: object) => textOf(withClient(handlePartsTool), 'parts_get_orders', args);
   const po = (i: number, flags: object = {}) => ({
-    PurchaseOrderId: `po-${i}-0000`, PoNumber: `PO-${i}`, CreatedDate: '2026-10-01', PurchaseTotalCosts: 120, Purchases: [{}, {}], IsApproved: false, IsClosed: false, ...flags,
+    PurchaseOrderId: `po-${i}-0000`, PoNumber: `PO-${i}`, CreatedDate: '2026-10-01', PurchaseTotalCosts: 120, Purchases: 2, IsApproved: false, IsClosed: false, ...flags,
   });
 
   it('renders every order with the fields IIQ sends', async () => {
     server.use(http.get(`${BASE}/purchaseorders`, paged([po(1)])));
     expect(await run({})).toBe(
-      'Found 1 purchase orders (showing 1):\n\n• PO PO-1\n  Status: Open | Created: 2026-10-01\n  Total: $120 | Items: 2\n\nPage 1 of 1'
+      'Found 1 purchase orders (showing 1):\n\n• PO PO-1\n  Status: Open | Created: 2026-10-01\n  Total: $120 | Purchases: 2\n\nPage 1 of 1'
     );
   });
 

@@ -1,14 +1,35 @@
 /**
  * TEAMS TOOLS
  * 
- * IT support team management for K-12 districts
- * Manage support teams, assignments, and member management
+ * IT support teams for K-12 districts: list, search, read a team and its members.
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { iiqListAll, iiqPage, matchesText } from '../api/paging.js';
+import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
+import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import type { PaginatedResponse } from '../types/common.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+
+/** Team as returned by GET /teams/all and /teams/{id} (live shape, probed 2026-11-27). */
+interface Team {
+  TeamId?: string;
+  TeamName?: string;
+  MembersCount?: number;
+  Description?: string;
+  CreatedByName?: string;
+  IsAssignable?: boolean;
+  CreatedDate?: string;
+}
+
+/** Member as returned by GET /teams/{id}/members (a user record). */
+interface TeamMember {
+  UserId?: string;
+  Name?: string;
+  Email?: string;
+  LocationName?: string;
+  Role?: { Name?: string };
+}
 
 export const teamTools: ToolDefinition[] = [
   // List and Search Operations
@@ -85,161 +106,90 @@ export const teamTools: ToolDefinition[] = [
       required: ['teamId'],
     },
   },
-  {
-    name: 'team_get_agents',
-    description: 'Get all agents assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-
-  // Team Assignments
-  {
-    name: 'team_get_tickets',
-    description: 'Get all tickets assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-        includeResolved: {
-          type: 'boolean',
-          description: 'Include resolved tickets (default: false)',
-        },
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 20)',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-  {
-    name: 'team_get_locations',
-    description: 'Get all locations assigned to a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-  {
-    name: 'team_get_categories',
-    description: 'Get ticket categories handled by a specific team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
-
-  // Team Statistics
-  {
-    name: 'team_get_stats',
-    description: 'Get performance statistics for a team',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        teamId: {
-          type: 'string',
-          description: 'The GUID of the team',
-        },
-        dateFrom: {
-          type: 'string',
-          description: 'Start date for statistics (ISO format)',
-        },
-        dateTo: {
-          type: 'string',
-          description: 'End date for statistics (ISO format)',
-        },
-      },
-      required: ['teamId'],
-    },
-  },
 ];
 
-/** Raw IIQ data for a team tool; `handleTeamTool` encodes it as the MCP result. */
-async function teamData(toolName: string, args: any, client: IncidentIQClient): Promise<unknown> {
-  // Helper function to make requests
-  const makeRequest = async (method: string, url: string, options: any = {}) => {
-    const config: any = {
-      method,
-      url,
-      ...options,
-    };
-    return await client.request(config);
-  };
+const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
+const idLine = (id: unknown, indent = ''): string | undefined => (isPresent(id) ? `${indent}ID: ${id}` : undefined);
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const members = (n: number) => `${n} member${n === 1 ? '' : 's'}`;
 
+function teamRow(team: Team): string {
+  const count = isCount(team.MembersCount) ? ` — ${members(team.MembersCount)}` : '';
+  return lines([
+    `• ${nameOf(team.TeamName)}${count}`,
+    shown(team.Description) && `  Description: ${shown(team.Description)}`,
+    idLine(team.TeamId, '  '),
+  ]);
+}
+
+function teamDetail(team: Team): string {
+  const day = displayDay(team.CreatedDate);
+  const by = shown(team.CreatedByName);
+  return lines([
+    `Team: ${nameOf(team.TeamName)}`,
+    segments([
+      isCount(team.MembersCount) ? `Members: ${team.MembersCount}` : undefined,
+      typeof team.IsAssignable === 'boolean' ? `Assignable: ${team.IsAssignable ? 'Yes' : 'No'}` : undefined,
+    ]),
+    day && `Created: ${day}${by ? ` by ${by}` : ''}`,
+    shown(team.Description) && `Description: ${shown(team.Description)}`,
+    idLine(team.TeamId),
+  ]);
+}
+
+function memberRow(member: TeamMember): string {
+  const role = shown(member.Role?.Name);
+  const contact = segments([
+    shown(member.Email) && `Email: ${shown(member.Email)}`,
+    shown(member.LocationName) && `Location: ${shown(member.LocationName)}`,
+  ]);
+  return lines([
+    `• ${nameOf(member.Name)}${role ? ` — ${role}` : ''}`,
+    contact && `  ${contact}`,
+    idLine(member.UserId, '  '),
+  ]);
+}
+
+async function teamResult(toolName: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   switch (toolName) {
     case 'team_get_all': {
-      const params = {
-        $p: args.pageIndex || 0,
-        $s: args.pageSize || 100,
-        $d: args.sortDirection || 'Descending',
-      };
-      return await makeRequest('GET', '/teams/all', { params });
+      const pageIndex = normalizePageIndex(args.pageIndex);
+      const pageSize = normalizePageSize(args.pageSize || 100);
+      const $d = args.sortDirection || 'Descending';
+      const readPage = (i: number) =>
+        client.request<PaginatedResponse<Team>>({ method: 'GET', url: '/teams/all', params: { $p: i, $s: pageSize, $d } });
+      const response = await readPage(pageIndex);
+      return formatListPage({
+        rows: response?.Items ?? [],
+        total: await iiqServerTotal(response, pageIndex, readPage),
+        pageIndex, pageSize, noun: 'teams', emptyText: 'No teams found.', render: teamRow,
+      });
     }
 
     case 'team_search': {
       // IIQ has no team search (POST /teams returns 405), so filter the full team list.
-      const { items, truncated } = await iiqListAll<{ TeamName?: string; Description?: string }>(client, '/teams/all');
+      const { items, truncated } = await iiqListAll<Team>(client, '/teams/all');
       const matched = items.filter((team) => matchesText(args.searchText, team.TeamName, team.Description));
-      return iiqPage(matched, args.pageIndex || 0, args.pageSize || 20, truncated);
+      return formatListPage({
+        rows: matched,
+        pageIndex: normalizePageIndex(args.pageIndex),
+        pageSize: normalizePageSize(args.pageSize || 20),
+        noun: 'teams', emptyText: 'No teams match your search.', render: teamRow, truncated,
+      });
     }
 
     case 'team_get': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}`);
+      const response = await client.request<{ Item?: Team | null }>({ method: 'GET', url: `/teams/${pathSegment(args.teamId)}` });
+      return textResult(response?.Item ? teamDetail(response.Item) : `Team ${args.teamId} not found.`);
     }
 
     case 'team_get_members': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/members`);
-    }
-
-    case 'team_get_agents': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/agents`);
-    }
-
-    case 'team_get_tickets': {
-      const params = {
-        includeResolved: args.includeResolved || false,
-        $p: 0,
-        $s: args.pageSize || 20,
-      };
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/tickets`, { params });
-    }
-
-    case 'team_get_locations': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/locations`);
-    }
-
-    case 'team_get_categories': {
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/categories`);
-    }
-
-    case 'team_get_stats': {
-      const params: any = {};
-      if (args.dateFrom) params.dateFrom = args.dateFrom;
-      if (args.dateTo) params.dateTo = args.dateTo;
-      return await makeRequest('GET', `/teams/${pathSegment(args.teamId)}/stats`, { params });
+      const response = await client.request<PaginatedResponse<TeamMember>>({
+        method: 'GET', url: `/teams/${pathSegment(args.teamId)}/members`,
+      });
+      const rows = response?.Items ?? [];
+      if (!rows.length) return textResult('No members found for this team.');
+      return textResult(`Team members (${rows.length}):\n\n${rows.map(memberRow).join('\n\n')}`);
     }
 
     default:
@@ -249,7 +199,7 @@ async function teamData(toolName: string, args: any, client: IncidentIQClient): 
 
 export async function handleTeamTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await teamData(name, args, client));
+    return await teamResult(name, args ?? {}, client);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }

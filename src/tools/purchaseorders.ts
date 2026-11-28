@@ -2,20 +2,30 @@
  * PURCHASE ORDERS TOOLS
  * 
  * Purchase order management for K-12 districts
- * Manage POs, approvals, line items, and supplier tracking
+ * List, search and read purchase orders (IIQ has no PO line-item, history or status routes)
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { iiqListAll, iiqPage, matchesText } from '../api/paging.js';
+import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
+import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import type { PaginatedResponse } from '../types/common.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
-/** Purchase order as returned by GET /purchaseorders (live shape, verified 2026-11-06). */
+/** Purchase order as returned by GET /purchaseorders and /purchaseorders/{id} (live shape, probed 2026-11-27). */
 interface ListedPurchaseOrder {
+  PurchaseOrderId?: string;
   PoNumber?: string;
   Notes?: string;
   IsApproved?: boolean;
   IsClosed?: boolean;
+  Budget?: number;
+  BudgetUsed?: number;
+  BudgetRemaining?: number;
+  /** A count, not a list. */
+  Purchases?: number;
+  PurchaseTotalCosts?: number;
+  CreatedByUser?: { Name?: string };
   CreatedDate?: string;
 }
 
@@ -42,15 +52,10 @@ export const purchaseOrderTools: ToolDefinition[] = [
   // List and Search Operations
   {
     name: 'purchaseorder_get_all',
-    description: 'Get all purchase orders with optional filtering',
+    description: 'Get all purchase orders (paged)',
     inputSchema: {
       type: 'object',
       properties: {
-        status: {
-          type: 'string',
-          enum: ['pending', 'approved', 'completed', 'cancelled'],
-          description: 'Filter by purchase order status',
-        },
         pageSize: {
           type: 'number',
           description: 'Number of results per page (default: 100)',
@@ -102,47 +107,6 @@ export const purchaseOrderTools: ToolDefinition[] = [
     },
   },
 
-  // Status-specific Lists
-  {
-    name: 'purchaseorder_get_pending',
-    description: 'Get all pending purchase orders awaiting approval',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-  {
-    name: 'purchaseorder_get_approved',
-    description: 'Get all approved purchase orders',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-  {
-    name: 'purchaseorder_get_completed',
-    description: 'Get all completed purchase orders',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageSize: {
-          type: 'number',
-          description: 'Number of results per page (default: 50)',
-        },
-      },
-    },
-  },
-
   // Individual PO Operations
   {
     name: 'purchaseorder_get',
@@ -158,138 +122,64 @@ export const purchaseOrderTools: ToolDefinition[] = [
       required: ['purchaseOrderId'],
     },
   },
-  {
-    name: 'purchaseorder_get_items',
-    description: 'Get all line items in a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_parts',
-    description: 'Get all parts included in a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_supplier',
-    description: 'Get supplier information for a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_attachments',
-    description: 'Get all attachments for a purchase order (invoices, quotes, etc.)',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-  {
-    name: 'purchaseorder_get_history',
-    description: 'Get the approval and modification history of a purchase order',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        purchaseOrderId: {
-          type: 'string',
-          description: 'The GUID of the purchase order',
-        },
-      },
-      required: ['purchaseOrderId'],
-    },
-  },
-
-  // Configuration
-  {
-    name: 'purchaseorder_get_statuses',
-    description: 'Get all available purchase order status options',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-  {
-    name: 'purchaseorder_get_types',
-    description: 'Get all purchase order types configured for the district',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-
-  // Analytics
-  {
-    name: 'purchaseorder_get_summary',
-    description: 'Get purchase order summary statistics',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        dateFrom: {
-          type: 'string',
-          description: 'Start date for statistics (ISO format)',
-        },
-        dateTo: {
-          type: 'string',
-          description: 'End date for statistics (ISO format)',
-        },
-      },
-    },
-  },
 ];
 
-/** Raw IIQ data for a purchase order tool; `handlePurchaseOrderTool` encodes it as the MCP result. */
-async function purchaseOrderData(toolName: string, args: any, client: IncidentIQClient): Promise<unknown> {
-  // Helper function to make requests
-  const makeRequest = async (method: string, url: string, options: any = {}) => {
-    const config: any = {
-      method,
-      url,
-      ...options,
-    };
-    return await client.request(config);
-  };
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const money = (label: string, value: unknown) => (isNumber(value) ? `${label}$${value}` : undefined);
 
+/** PO number, else the first 8 characters of its ID, else "(unnumbered)". */
+function poNumber(po: ListedPurchaseOrder): string {
+  return shown(po.PoNumber) ?? (isPresent(po.PurchaseOrderId) ? String(po.PurchaseOrderId).slice(0, 8) : '(unnumbered)');
+}
+
+/** "Approved, Open"-style words for the flags IIQ sent, or undefined when it sent neither. */
+function statusWords(po: ListedPurchaseOrder): string | undefined {
+  const words = [
+    typeof po.IsApproved === 'boolean' ? (po.IsApproved ? 'Approved' : 'Not approved') : undefined,
+    typeof po.IsClosed === 'boolean' ? (po.IsClosed ? 'Closed' : 'Open') : undefined,
+  ].filter((word): word is string => word !== undefined);
+  return words.length ? words.join(', ') : undefined;
+}
+
+/** Budget, purchases, created, notes and ID lines shared by the row and the detail. */
+function poFacts(po: ListedPurchaseOrder, indent: string): Array<string | undefined> {
+  const at = (line: string | undefined) => (line === undefined ? undefined : `${indent}${line}`);
+  const day = displayDay(po.CreatedDate);
+  const by = shown(po.CreatedByUser?.Name);
+  return [
+    at(segments([money('Budget: ', po.Budget), money('Used: ', po.BudgetUsed), money('Remaining: ', po.BudgetRemaining)])),
+    at(segments([isNumber(po.Purchases) ? `Purchases: ${po.Purchases}` : undefined, money('Total cost: ', po.PurchaseTotalCosts)])),
+    at(day && `Created: ${day}${by ? ` by ${by}` : ''}`),
+    at(shown(po.Notes) && `Notes: ${shown(po.Notes)}`),
+    at(isPresent(po.PurchaseOrderId) ? `ID: ${po.PurchaseOrderId}` : undefined),
+  ];
+}
+
+function poRow(po: ListedPurchaseOrder): string {
+  const status = statusWords(po);
+  return lines([`• PO ${poNumber(po)}${status ? ` — ${status}` : ''}`, ...poFacts(po, '  ')]);
+}
+
+function poDetail(po: ListedPurchaseOrder): string {
+  const status = statusWords(po);
+  return lines([`Purchase order ${poNumber(po)}`, status && `Status: ${status}`, ...poFacts(po, '')]);
+}
+
+async function purchaseOrderResult(toolName: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   switch (toolName) {
     case 'purchaseorder_get_all': {
-      const params = {
-        $p: args.pageIndex || 0,
-        $s: args.pageSize || 100,
-        $d: args.sortDirection || 'Descending',
-      };
-      if (args.status) {
-        return await makeRequest('GET', `/purchaseorders/${pathSegment(args.status)}`, { params });
-      }
-      return await makeRequest('GET', '/purchaseorders', { params });
+      const pageIndex = normalizePageIndex(args.pageIndex);
+      const pageSize = normalizePageSize(args.pageSize || 100);
+      const $d = args.sortDirection || 'Descending';
+      const readPage = (i: number) => client.request<PaginatedResponse<ListedPurchaseOrder>>({
+        method: 'GET', url: '/purchaseorders', params: { $p: i, $s: pageSize, $d },
+      });
+      const response = await readPage(pageIndex);
+      return formatListPage({
+        rows: response?.Items ?? [],
+        total: await iiqServerTotal(response, pageIndex, readPage),
+        pageIndex, pageSize, noun: 'purchase orders', emptyText: 'No purchase orders found.', render: poRow,
+      });
     }
 
     case 'purchaseorder_search': {
@@ -304,73 +194,19 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
           (from === undefined || (created !== undefined && created >= from)) &&
           (to === undefined || (created !== undefined && created <= to));
       });
-      return iiqPage(matched, args.pageIndex || 0, args.pageSize || 20, truncated);
-    }
-
-    case 'purchaseorder_get_pending': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/pending', { params });
-    }
-
-    case 'purchaseorder_get_approved': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/approved', { params });
-    }
-
-    case 'purchaseorder_get_completed': {
-      const params = {
-        $p: 0,
-        $s: args.pageSize || 50,
-        $d: 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders/completed', { params });
+      return formatListPage({
+        rows: matched,
+        pageIndex: normalizePageIndex(args.pageIndex),
+        pageSize: normalizePageSize(args.pageSize || 20),
+        noun: 'purchase orders', emptyText: 'No purchase orders match your search.', render: poRow, truncated,
+      });
     }
 
     case 'purchaseorder_get': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}`);
-    }
-
-    case 'purchaseorder_get_items': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/items`);
-    }
-
-    case 'purchaseorder_get_parts': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/parts`);
-    }
-
-    case 'purchaseorder_get_supplier': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/supplier`);
-    }
-
-    case 'purchaseorder_get_attachments': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/attachments`);
-    }
-
-    case 'purchaseorder_get_history': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}/history`);
-    }
-
-    case 'purchaseorder_get_statuses': {
-      return await makeRequest('GET', '/purchaseorders/statuses');
-    }
-
-    case 'purchaseorder_get_types': {
-      return await makeRequest('GET', '/purchaseorders/types');
-    }
-
-    case 'purchaseorder_get_summary': {
-      const params: any = {};
-      if (args.dateFrom) params.dateFrom = args.dateFrom;
-      if (args.dateTo) params.dateTo = args.dateTo;
-      return await makeRequest('GET', '/purchaseorders/summary', { params });
+      const response = await client.request<{ Item?: ListedPurchaseOrder | null }>({
+        method: 'GET', url: `/purchaseorders/${pathSegment(args.purchaseOrderId)}`,
+      });
+      return textResult(response?.Item ? poDetail(response.Item) : `Purchase order ${args.purchaseOrderId} not found.`);
     }
 
     default:
@@ -380,7 +216,7 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
 
 export async function handlePurchaseOrderTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await purchaseOrderData(name, args, client));
+    return await purchaseOrderResult(name, args ?? {}, client);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }

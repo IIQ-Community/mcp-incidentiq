@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
-import { iiqListAll, matchesText } from './paging.js';
+import { iiqListAll, iiqPagingParams, matchesText } from './paging.js';
 import { apiKeyUserId } from './token.js';
 import { pathSegment } from './path.js';
 import { assertNoProductWidening, assertNotServicesPath } from './request-guard.js';
@@ -19,7 +19,9 @@ import {
   IIQPagedResult,
   IIQAnalyticsReport,
   IIQPart,
-
+  IIQNotification,
+  IIQNotificationEmail,
+  PaginatedResponse,
 } from '../types/common.js';
 
 /**
@@ -518,13 +520,20 @@ export class IncidentIQClient {
     return response.Items || [];
   }
 
-  // Get ticket SLA status
-  async getTicketSLA(ticketId: string): Promise<any | null> {
-    const response = await this.request<any>({
+  /**
+   * Ticket SLA record, or null. IIQ wraps it as `{ Item }`; a null `Item`, an array or an empty body is
+   * not a record. Note IIQ returns `{ Item: { TicketId } }` when no SLA is assigned (probed 2026-11-27).
+   */
+  async getTicketSLA(ticketId: string): Promise<Record<string, unknown> | null> {
+    const response = await this.request<unknown>({
       method: 'GET',
       url: `/tickets/${pathSegment(ticketId)}/sla`
     });
-    return response.Item || response || null;
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === 'object' && value !== null && !Array.isArray(value);
+    if (!isRecord(response)) return null;
+    if ('Item' in response) return isRecord(response.Item) ? response.Item : null;
+    return response;
   }
 
   // ========== View Management (NEW) ==========
@@ -577,40 +586,46 @@ export class IncidentIQClient {
   // ========== Notifications & Emails (NEW) ==========
   
   // Get emails for a ticket
-  async getTicketEmails(ticketId: string): Promise<any[]> {
-    const response = await this.request<IIQPagedResult<any>>({
+  async getTicketEmails(ticketId: string): Promise<IIQNotificationEmail[]> {
+    const response = await this.request<IIQPagedResult<IIQNotificationEmail>>({
       method: 'GET',
       url: `/notifications/emails/for/ticket/${pathSegment(ticketId)}`
     });
     return response.Items || [];
   }
 
-  // Query notifications
-  async queryNotifications(params?: { IncludeRead?: boolean; IncludeArchived?: boolean; IncludeUnarchived?: boolean }): Promise<any[]> {
-    const response = await this.request<IIQPagedResult<any>>({
+  /**
+   * One page of notifications matching `filters`. IIQ pages these lists only by `$p`/`$s` in the query
+   * string; with no `paging` it returns its default first page.
+   */
+  async queryNotifications(
+    filters?: { IncludeRead?: boolean; IncludeArchived?: boolean; IncludeUnarchived?: boolean },
+    paging?: { pageIndex: number; pageSize: number }
+  ): Promise<PaginatedResponse<IIQNotification>> {
+    return this.request<PaginatedResponse<IIQNotification>>({
       method: 'POST',
       url: '/notifications',
-      data: params || { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true }
+      data: filters || { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true },
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
     });
-    return response.Items || [];
   }
 
-  // Get unarchived notifications
-  async getUnarchivedNotifications(): Promise<any[]> {
-    const response = await this.request<IIQPagedResult<any>>({
+  /** One page of unarchived notifications. */
+  async getUnarchivedNotifications(paging?: { pageIndex: number; pageSize: number }): Promise<PaginatedResponse<IIQNotification>> {
+    return this.request<PaginatedResponse<IIQNotification>>({
       method: 'GET',
-      url: '/notifications/unarchived'
+      url: '/notifications/unarchived',
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
     });
-    return response.Items || [];
   }
 
-  // Get unread notifications
-  async getUnreadNotifications(): Promise<any[]> {
-    const response = await this.request<IIQPagedResult<any>>({
+  /** One page of unread notifications. */
+  async getUnreadNotifications(paging?: { pageIndex: number; pageSize: number }): Promise<PaginatedResponse<IIQNotification>> {
+    return this.request<PaginatedResponse<IIQNotification>>({
       method: 'GET',
-      url: '/notifications/unread'
+      url: '/notifications/unread',
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
     });
-    return response.Items || [];
   }
 
   // Mark all notifications as read

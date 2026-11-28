@@ -117,7 +117,8 @@ export interface PurchaseOrder {
   IsApproved?: boolean;
   IsClosed?: boolean;
   PurchaseTotalCosts?: number;
-  Purchases?: unknown[];
+  /** IIQ sends the purchase count, not a list. */
+  Purchases?: number;
 }
 
 /** IIQ has no order status field; it is derived from the IsClosed / IsApproved flags. */
@@ -486,7 +487,7 @@ ID: ${supplier.PartSupplierId}`,
           emptyText: 'No purchase orders found.',
           render: (order) => `• PO ${order.PoNumber || order.PurchaseOrderId.substring(0, 8)}
   Status: ${orderStatus(order)} | Created: ${order.CreatedDate || 'N/A'}
-  Total: $${order.PurchaseTotalCosts ?? 0} | Items: ${order.Purchases?.length ?? 0}`,
+  Total: $${order.PurchaseTotalCosts ?? 0}${typeof order.Purchases === 'number' && Number.isFinite(order.Purchases) ? ` | Purchases: ${order.Purchases}` : ''}`,
           truncated,
         });
       }

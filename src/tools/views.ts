@@ -4,7 +4,8 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { isPresent, lines, shown } from '../api/format.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for customizable data views. */
 export const viewTools: ToolDefinition[] = [
@@ -50,112 +51,49 @@ export const viewTools: ToolDefinition[] = [
   }
 ];
 
-function formatView(view: any): any {
-  return {
-    id: view.ViewId || view.Id,
-    name: view.Name || view.ViewName || view.Title,
-    description: view.Description,
-    type: view.ViewType || view.Type,
-    entity: view.EntityType,
-    is_public: view.IsPublic,
-    is_default: view.IsDefault,
-    created_date: view.CreatedDate,
-    modified_date: view.ModifiedDate
-  };
+/** View as returned by the /views routes (live shape, probed 2026-11-27): no Description, IsPublic or IsDefault. */
+interface IIQView {
+  ViewId?: string;
+  Name?: string;
+  ViewTypeId?: number;
+  PageSize?: number;
+  Sort?: { Field?: string; Direction?: string };
+  Filters?: unknown[];
+  Columns?: unknown[];
 }
 
-async function listAllViews(client: IncidentIQClient): Promise<unknown> {
-  const views = await client.getViews();
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-  return {
-    count: views.length,
-    views: views.map(formatView),
-    message: views.length > 0 ? 'Retrieved all views' : 'No views configured'
-  };
+function viewRow(view: IIQView): string {
+  const parts = [
+    Array.isArray(view.Columns) ? plural(view.Columns.length, 'column') : undefined,
+    Array.isArray(view.Filters) ? plural(view.Filters.length, 'filter') : undefined,
+    typeof view.PageSize === 'number' && Number.isFinite(view.PageSize) ? `${view.PageSize} rows/page` : undefined,
+  ].filter((part): part is string => part !== undefined);
+  const sortField = shown(view.Sort?.Field);
+  const direction = shown(view.Sort?.Direction);
+  return lines([
+    `• ${shown(view.Name) ?? '(unnamed)'}${parts.length ? ` — ${parts.join(', ')}` : ''}`,
+    sortField && `  Sort: ${sortField}${direction ? ` ${direction}` : ''}`,
+    isPresent(view.ViewId) ? `  ID: ${view.ViewId}` : undefined,
+  ]);
 }
 
-async function listUserViews(client: IncidentIQClient): Promise<unknown> {
-  const views = await client.getUserViews();
-
-  return {
-    count: views.length,
-    views: views.map(formatView),
-    message: views.length > 0 ? 'Retrieved user views' : 'No user views available'
-  };
-}
-
-async function listTicketViews(client: IncidentIQClient): Promise<unknown> {
-  const views = await client.getTicketViews();
-
-  return {
-    count: views.length,
-    views: views.map(formatView),
-    common_views: [
-      'My Open Tickets',
-      'Unassigned Tickets',
-      'Urgent Tickets',
-      'Overdue Tickets',
-      'Building Tickets'
-    ],
-    message: views.length > 0 ? 'Retrieved ticket views' : 'No ticket views configured'
-  };
-}
-
-async function listAssetViews(client: IncidentIQClient): Promise<unknown> {
-  const views = await client.getAssetViews();
-
-  return {
-    count: views.length,
-    views: views.map(formatView),
-    common_views: [
-      'Chromebook Inventory',
-      'iPad Inventory',
-      'Warranty Expiring',
-      'Devices for Repair',
-      'Available Loaners'
-    ],
-    message: views.length > 0 ? 'Retrieved asset views' : 'No asset views configured'
-  };
-}
-
-async function listUserDirectoryViews(client: IncidentIQClient): Promise<unknown> {
-  const views = await client.getUserSpecificViews();
-
-  return {
-    count: views.length,
-    views: views.map(formatView),
-    common_views: [
-      'Student Directory',
-      'Staff Directory',
-      'IT Agents',
-      'New Users',
-      'Inactive Users'
-    ],
-    message: views.length > 0 ? 'Retrieved user directory views' : 'No user directory views configured'
-  };
-}
-
-/** Raw IIQ data for a view tool; `handleViewTool` encodes it as the MCP result. */
-async function viewData(name: string, client: IncidentIQClient): Promise<unknown> {
-  switch (name) {
-    case 'view_list_all':
-      return listAllViews(client);
-    case 'view_list_user':
-      return listUserViews(client);
-    case 'view_list_tickets':
-      return listTicketViews(client);
-    case 'view_list_assets':
-      return listAssetViews(client);
-    case 'view_list_users':
-      return listUserDirectoryViews(client);
-    default:
-      throw new Error(`Unknown tool: ${name}`);
-  }
-}
+/** Title, empty text and client call for each view tool. Only views IIQ returns are listed. */
+const VIEW_LISTS: Record<string, { title: string; emptyText: string; read: (client: IncidentIQClient) => Promise<IIQView[]> }> = {
+  view_list_all: { title: 'Views', emptyText: 'No views configured.', read: (client) => client.getViews() },
+  view_list_user: { title: 'Your views', emptyText: 'No views saved for you.', read: (client) => client.getUserViews() },
+  view_list_tickets: { title: 'Ticket views', emptyText: 'No ticket views configured.', read: (client) => client.getTicketViews() },
+  view_list_assets: { title: 'Asset views', emptyText: 'No asset views configured.', read: (client) => client.getAssetViews() },
+  view_list_users: { title: 'User views', emptyText: 'No user views configured.', read: (client) => client.getUserSpecificViews() },
+};
 
 export async function handleViewTool(name: string, _args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await viewData(name, client));
+    const list = VIEW_LISTS[name];
+    if (!list) throw new Error(`Unknown tool: ${name}`);
+    const views = await list.read(client);
+    return textResult(views.length ? `${list.title} (${views.length}):\n\n${views.map(viewRow).join('\n\n')}` : list.emptyText);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }

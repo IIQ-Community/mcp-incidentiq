@@ -17,8 +17,3 @@ export type ToolHandler = (name: string, args: any) => Promise<unknown>;
 export function textResult(body: string): ToolResult {
   return { content: [{ type: 'text', text: body }] };
 }
-
-/** Raw data pretty-printed as JSON, the output of the modules that do not format their results. */
-export function jsonResult(data: unknown): ToolResult {
-  return textResult(JSON.stringify(data, null, 2));
-}
