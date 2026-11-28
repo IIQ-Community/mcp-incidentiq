@@ -934,71 +934,13 @@ exports[`golden tool output > purchaseorder_get {"purchaseOrderId":"0f8fad5b-d9c
   "requests": [
     "GET /api/v1.0/purchaseorders/0f8fad5b-d9cb-469f-a165-70867728950e",
   ],
-  "text": "{
-  "Item": {
-    "Name": "Golden Row",
-    "TeamId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "TeamName": "Golden Team",
-    "UserId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "FirstName": "Gold",
-    "LastName": "Row",
-    "Email": "gold.row@example.org",
-    "AssetId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "AssetTag": "TAG-1",
-    "SerialNumber": "SN-1",
-    "LocationId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "LocationName": "Golden School",
-    "TicketId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "TicketNumber": 1001,
-    "Subject": "Golden ticket",
-    "PartId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "PartName": "Golden Part",
-    "Quantity": 2,
-    "PurchaseOrderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "PurchaseOrderNumber": "PO-1",
-    "CustomFieldId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "CustomFieldTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "IssueTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "ReportId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "Value": 3
-  },
-  "Items": [
-    {
-      "Name": "Golden Row",
-      "TeamId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TeamName": "Golden Team",
-      "UserId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "FirstName": "Gold",
-      "LastName": "Row",
-      "Email": "gold.row@example.org",
-      "AssetId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "AssetTag": "TAG-1",
-      "SerialNumber": "SN-1",
-      "LocationId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "LocationName": "Golden School",
-      "TicketId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TicketNumber": 1001,
-      "Subject": "Golden ticket",
-      "PartId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PartName": "Golden Part",
-      "Quantity": 2,
-      "PurchaseOrderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PurchaseOrderNumber": "PO-1",
-      "CustomFieldId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "CustomFieldTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "IssueTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "ReportId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "Value": 3
-    }
-  ],
-  "ItemCount": 1,
-  "Paging": {
-    "TotalRows": 1,
-    "PageIndex": 0,
-    "PageSize": 1,
-    "PageCount": 1
-  }
-}",
+  "text": "Purchase order PO-1
+Status: Approved, Open
+Budget: $5000 | Used: $1250.5 | Remaining: $3749.5
+Purchases: 4 | Total cost: $1250.5
+Created: 2026-01-10 by Pat Admin
+Notes: Chromebook screens
+ID: 0f8fad5b-d9cb-469f-a165-70867728950e",
 }
 `;
 
@@ -1007,71 +949,22 @@ exports[`golden tool output > purchaseorder_get_all {} 1`] = `
   "requests": [
     "GET /api/v1.0/purchaseorders?%24d=Descending&%24p=0&%24s=100",
   ],
-  "text": "{
-  "Item": {
-    "Name": "Golden Row",
-    "TeamId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "TeamName": "Golden Team",
-    "UserId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "FirstName": "Gold",
-    "LastName": "Row",
-    "Email": "gold.row@example.org",
-    "AssetId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "AssetTag": "TAG-1",
-    "SerialNumber": "SN-1",
-    "LocationId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "LocationName": "Golden School",
-    "TicketId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "TicketNumber": 1001,
-    "Subject": "Golden ticket",
-    "PartId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "PartName": "Golden Part",
-    "Quantity": 2,
-    "PurchaseOrderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "PurchaseOrderNumber": "PO-1",
-    "CustomFieldId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "CustomFieldTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "IssueTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "ReportId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "Value": 3
-  },
-  "Items": [
-    {
-      "Name": "Golden Row",
-      "TeamId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TeamName": "Golden Team",
-      "UserId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "FirstName": "Gold",
-      "LastName": "Row",
-      "Email": "gold.row@example.org",
-      "AssetId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "AssetTag": "TAG-1",
-      "SerialNumber": "SN-1",
-      "LocationId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "LocationName": "Golden School",
-      "TicketId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TicketNumber": 1001,
-      "Subject": "Golden ticket",
-      "PartId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PartName": "Golden Part",
-      "Quantity": 2,
-      "PurchaseOrderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PurchaseOrderNumber": "PO-1",
-      "CustomFieldId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "CustomFieldTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "IssueTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "ReportId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "Value": 3
-    }
-  ],
-  "ItemCount": 1,
-  "Paging": {
-    "TotalRows": 1,
-    "PageIndex": 0,
-    "PageSize": 1,
-    "PageCount": 1
-  }
-}",
+  "text": "Found 2 purchase orders (showing 2):
+
+• PO PO-1 — Approved, Open
+  Budget: $5000 | Used: $1250.5 | Remaining: $3749.5
+  Purchases: 4 | Total cost: $1250.5
+  Created: 2026-01-10 by Pat Admin
+  Notes: Chromebook screens
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e
+
+• PO PO-2 — Not approved, Open
+  Budget: $0
+  Purchases: 0
+  Created: 2026-02-03
+  ID: 0f8fad5b-d9cb-469f-a165-708677289501
+
+Page 1 of 1",
 }
 `;
 
@@ -1080,44 +973,22 @@ exports[`golden tool output > purchaseorder_search {} 1`] = `
   "requests": [
     "GET /api/v1.0/purchaseorders?%24p=0&%24s=1000",
   ],
-  "text": "{
-  "Items": [
-    {
-      "Name": "Golden Row",
-      "TeamId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TeamName": "Golden Team",
-      "UserId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "FirstName": "Gold",
-      "LastName": "Row",
-      "Email": "gold.row@example.org",
-      "AssetId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "AssetTag": "TAG-1",
-      "SerialNumber": "SN-1",
-      "LocationId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "LocationName": "Golden School",
-      "TicketId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "TicketNumber": 1001,
-      "Subject": "Golden ticket",
-      "PartId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PartName": "Golden Part",
-      "Quantity": 2,
-      "PurchaseOrderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "PurchaseOrderNumber": "PO-1",
-      "CustomFieldId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "CustomFieldTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "IssueTypeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "ReportId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-      "Value": 3
-    }
-  ],
-  "ItemCount": 1,
-  "Paging": {
-    "PageIndex": 0,
-    "PageSize": 20,
-    "PageCount": 1,
-    "TotalRows": 1
-  }
-}",
+  "text": "Found 2 purchase orders (showing 2):
+
+• PO PO-1 — Approved, Open
+  Budget: $5000 | Used: $1250.5 | Remaining: $3749.5
+  Purchases: 4 | Total cost: $1250.5
+  Created: 2026-01-10 by Pat Admin
+  Notes: Chromebook screens
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e
+
+• PO PO-2 — Not approved, Open
+  Budget: $0
+  Purchases: 0
+  Created: 2026-02-03
+  ID: 0f8fad5b-d9cb-469f-a165-708677289501
+
+Page 1 of 1",
 }
 `;
 

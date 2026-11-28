@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { handleTeamTool } from '../../../src/tools/teams';
+import { handlePurchaseOrderTool } from '../../../src/tools/purchaseorders';
 import { testClient } from '../../helpers/client';
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
@@ -100,5 +101,64 @@ describe('team tools', () => {
   it('team_get_members says when the team has no members', async () => {
     server.use(http.get(`${BASE}/teams/${T1}/members`, () => HttpResponse.json(page([]))));
     expect(text(await handleTeamTool('team_get_members', { teamId: T1 }, testClient()))).toBe('No members found for this team.');
+  });
+});
+
+const P1 = '55555555-5555-4555-8555-555555555555';
+const P2 = '66666666-6666-4666-8666-666666666666';
+const FULL_PO = {
+  PurchaseOrderId: P1, PoNumber: 'PO-2026-014', IsApproved: true, IsClosed: false, Budget: 5000, BudgetUsed: 1250.5,
+  BudgetRemaining: 3749.5, Purchases: 4, PurchaseTotalCosts: 1250.5, Notes: 'Chromebook screens',
+  CreatedByUser: { Name: 'Pat Admin' }, CreatedDate: '2026-01-10T08:00:00',
+};
+// Falsy-but-present values print; blank notes, a missing creator and a missing PoNumber do not.
+const SPARSE_PO = { PurchaseOrderId: P2, IsApproved: false, IsClosed: false, Budget: 0, Purchases: 0, Notes: '', CreatedDate: '2026-02-03T00:00:00' };
+
+describe('purchase order tools', () => {
+  it('purchaseorder_get_all prints rows with budget, purchases and status words', async () => {
+    const requests: string[] = [];
+    server.use(http.get(`${BASE}/purchaseorders`, ({ request }) => {
+      requests.push(new URL(request.url).search);
+      return HttpResponse.json(page([FULL_PO, SPARSE_PO]));
+    }));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get_all', {}, testClient()))).toBe(
+      'Found 2 purchase orders (showing 2):\n\n' +
+      '• PO PO-2026-014 — Approved, Open\n  Budget: $5000 | Used: $1250.5 | Remaining: $3749.5\n' +
+      `  Purchases: 4 | Total cost: $1250.5\n  Created: 2026-01-10 by Pat Admin\n  Notes: Chromebook screens\n  ID: ${P1}\n\n` +
+      `• PO 66666666 — Not approved, Open\n  Budget: $0\n  Purchases: 0\n  Created: 2026-02-03\n  ID: ${P2}\n\n` +
+      'Page 1 of 1'
+    );
+    expect(requests).toEqual(['?$p=0&$s=100&$d=Descending']);
+  });
+
+  it('purchaseorder_get_all falls back to (unnumbered) and drops a summary with no flags', async () => {
+    server.use(http.get(`${BASE}/purchaseorders`, () => HttpResponse.json(page([{ CreatedDate: 'not a date' }]))));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get_all', undefined, testClient()))).toBe(
+      'Found 1 purchase orders (showing 1):\n\n• PO (unnumbered)\n\nPage 1 of 1'
+    );
+    server.use(http.get(`${BASE}/purchaseorders`, () => HttpResponse.json(page([]))));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get_all', {}, testClient()))).toBe('No purchase orders found.');
+  });
+
+  it('purchaseorder_get prints the detail with a Status line', async () => {
+    server.use(http.get(`${BASE}/purchaseorders/${P1}`, () => HttpResponse.json({ Item: FULL_PO })));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get', { purchaseOrderId: P1 }, testClient()))).toBe(
+      'Purchase order PO-2026-014\nStatus: Approved, Open\nBudget: $5000 | Used: $1250.5 | Remaining: $3749.5\n' +
+      `Purchases: 4 | Total cost: $1250.5\nCreated: 2026-01-10 by Pat Admin\nNotes: Chromebook screens\nID: ${P1}`
+    );
+  });
+
+  it('purchaseorder_get omits an unparseable date', async () => {
+    server.use(http.get(`${BASE}/purchaseorders/${P2}`, () => HttpResponse.json({ Item: { ...SPARSE_PO, CreatedDate: 'not a date' } })));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get', { purchaseOrderId: P2 }, testClient()))).toBe(
+      `Purchase order 66666666\nStatus: Not approved, Open\nBudget: $0\nPurchases: 0\nID: ${P2}`
+    );
+  });
+
+  it('purchaseorder_get says when IIQ returns no purchase order', async () => {
+    server.use(http.get(`${BASE}/purchaseorders/${P1}`, () => HttpResponse.json({ Item: null })));
+    expect(text(await handlePurchaseOrderTool('purchaseorder_get', { purchaseOrderId: P1 }, testClient()))).toBe(
+      `Purchase order ${P1} not found.`
+    );
   });
 });

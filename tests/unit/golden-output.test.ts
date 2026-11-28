@@ -81,7 +81,22 @@ const TEAM_HANDLERS = [
   ]))),
   http.get(`${API}/teams/:id`, () => HttpResponse.json({ Item: TEAMS[0] })),
 ];
+const POS = [
+  { PurchaseOrderId: GUID, PoNumber: 'PO-1', IsApproved: true, IsClosed: false, Budget: 5000, BudgetUsed: 1250.5,
+    BudgetRemaining: 3749.5, Purchases: 4, PurchaseTotalCosts: 1250.5, Notes: 'Chromebook screens',
+    CreatedByUser: { Name: 'Pat Admin' }, CreatedDate: '2026-01-10T08:00:00' },
+  { PurchaseOrderId: `${GUID.slice(0, -1)}1`, PoNumber: 'PO-2', IsApproved: false, IsClosed: false, Budget: 0, Purchases: 0,
+    CreatedDate: '2026-02-03T00:00:00' },
+];
+// parts_get_orders also reads /purchaseorders but keeps the catch-all, so these apply to the PO tools only.
+const PO_HANDLERS = [
+  http.get(`${API}/purchaseorders`, () => HttpResponse.json(paged(POS))),
+  http.get(`${API}/purchaseorders/:id`, () => HttpResponse.json({ Item: POS[0] })),
+];
 const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  purchaseorder_get_all: PO_HANDLERS,
+  purchaseorder_search: PO_HANDLERS,
+  purchaseorder_get: PO_HANDLERS,
   team_get_all: TEAM_HANDLERS,
   team_search: TEAM_HANDLERS,
   team_get: TEAM_HANDLERS,

@@ -6,16 +6,26 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { iiqListAll, iiqPage, matchesText } from '../api/paging.js';
+import { displayDay, isPresent, lines, segments } from '../api/format.js';
+import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
-import { jsonResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
+import type { PaginatedResponse } from '../types/common.js';
+import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
-/** Purchase order as returned by GET /purchaseorders (live shape, verified 2026-11-06). */
+/** Purchase order as returned by GET /purchaseorders and /purchaseorders/{id} (live shape, probed 2026-11-27). */
 interface ListedPurchaseOrder {
+  PurchaseOrderId?: string;
   PoNumber?: string;
   Notes?: string;
   IsApproved?: boolean;
   IsClosed?: boolean;
+  Budget?: number;
+  BudgetUsed?: number;
+  BudgetRemaining?: number;
+  /** A count, not a list. */
+  Purchases?: number;
+  PurchaseTotalCosts?: number;
+  CreatedByUser?: { Name?: string };
   CreatedDate?: string;
 }
 
@@ -114,26 +124,63 @@ export const purchaseOrderTools: ToolDefinition[] = [
   },
 ];
 
-/** Raw IIQ data for a purchase order tool; `handlePurchaseOrderTool` encodes it as the MCP result. */
-async function purchaseOrderData(toolName: string, args: any, client: IncidentIQClient): Promise<unknown> {
-  // Helper function to make requests
-  const makeRequest = async (method: string, url: string, options: any = {}) => {
-    const config: any = {
-      method,
-      url,
-      ...options,
-    };
-    return await client.request(config);
-  };
+const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const money = (label: string, value: unknown) => (isNumber(value) ? `${label}$${value}` : undefined);
 
+/** PO number, else the first 8 characters of its ID, else "(unnumbered)". */
+function poNumber(po: ListedPurchaseOrder): string {
+  return shown(po.PoNumber) ?? (isPresent(po.PurchaseOrderId) ? String(po.PurchaseOrderId).slice(0, 8) : '(unnumbered)');
+}
+
+/** "Approved, Open"-style words for the flags IIQ sent, or undefined when it sent neither. */
+function statusWords(po: ListedPurchaseOrder): string | undefined {
+  const words = [
+    typeof po.IsApproved === 'boolean' ? (po.IsApproved ? 'Approved' : 'Not approved') : undefined,
+    typeof po.IsClosed === 'boolean' ? (po.IsClosed ? 'Closed' : 'Open') : undefined,
+  ].filter((word): word is string => word !== undefined);
+  return words.length ? words.join(', ') : undefined;
+}
+
+/** Budget, purchases, created, notes and ID lines shared by the row and the detail. */
+function poFacts(po: ListedPurchaseOrder, indent: string): Array<string | undefined> {
+  const at = (line: string | undefined) => (line === undefined ? undefined : `${indent}${line}`);
+  const day = displayDay(po.CreatedDate);
+  const by = shown(po.CreatedByUser?.Name);
+  return [
+    at(segments([money('Budget: ', po.Budget), money('Used: ', po.BudgetUsed), money('Remaining: ', po.BudgetRemaining)])),
+    at(segments([isNumber(po.Purchases) ? `Purchases: ${po.Purchases}` : undefined, money('Total cost: ', po.PurchaseTotalCosts)])),
+    at(day && `Created: ${day}${by ? ` by ${by}` : ''}`),
+    at(shown(po.Notes) && `Notes: ${shown(po.Notes)}`),
+    at(isPresent(po.PurchaseOrderId) ? `ID: ${po.PurchaseOrderId}` : undefined),
+  ];
+}
+
+function poRow(po: ListedPurchaseOrder): string {
+  const status = statusWords(po);
+  return lines([`• PO ${poNumber(po)}${status ? ` — ${status}` : ''}`, ...poFacts(po, '  ')]);
+}
+
+function poDetail(po: ListedPurchaseOrder): string {
+  const status = statusWords(po);
+  return lines([`Purchase order ${poNumber(po)}`, status && `Status: ${status}`, ...poFacts(po, '')]);
+}
+
+async function purchaseOrderResult(toolName: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   switch (toolName) {
     case 'purchaseorder_get_all': {
-      const params = {
-        $p: args.pageIndex || 0,
-        $s: args.pageSize || 100,
-        $d: args.sortDirection || 'Descending',
-      };
-      return await makeRequest('GET', '/purchaseorders', { params });
+      const pageIndex = normalizePageIndex(args.pageIndex);
+      const pageSize = normalizePageSize(args.pageSize || 100);
+      const $d = args.sortDirection || 'Descending';
+      const readPage = (i: number) => client.request<PaginatedResponse<ListedPurchaseOrder>>({
+        method: 'GET', url: '/purchaseorders', params: { $p: i, $s: pageSize, $d },
+      });
+      const response = await readPage(pageIndex);
+      return formatListPage({
+        rows: response?.Items ?? [],
+        total: await iiqServerTotal(response, pageIndex, readPage),
+        pageIndex, pageSize, noun: 'purchase orders', emptyText: 'No purchase orders found.', render: poRow,
+      });
     }
 
     case 'purchaseorder_search': {
@@ -148,11 +195,19 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
           (from === undefined || (created !== undefined && created >= from)) &&
           (to === undefined || (created !== undefined && created <= to));
       });
-      return iiqPage(matched, args.pageIndex || 0, args.pageSize || 20, truncated);
+      return formatListPage({
+        rows: matched,
+        pageIndex: normalizePageIndex(args.pageIndex),
+        pageSize: normalizePageSize(args.pageSize || 20),
+        noun: 'purchase orders', emptyText: 'No purchase orders match your search.', render: poRow, truncated,
+      });
     }
 
     case 'purchaseorder_get': {
-      return await makeRequest('GET', `/purchaseorders/${pathSegment(args.purchaseOrderId)}`);
+      const response = await client.request<{ Item?: ListedPurchaseOrder | null }>({
+        method: 'GET', url: `/purchaseorders/${pathSegment(args.purchaseOrderId)}`,
+      });
+      return textResult(response?.Item ? poDetail(response.Item) : `Purchase order ${args.purchaseOrderId} not found.`);
     }
 
     default:
@@ -162,7 +217,7 @@ async function purchaseOrderData(toolName: string, args: any, client: IncidentIQ
 
 export async function handlePurchaseOrderTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
   try {
-    return jsonResult(await purchaseOrderData(name, args, client));
+    return await purchaseOrderResult(name, args ?? {}, client);
   } catch (error: any) {
     return textResult(`Error: ${error.message}`);
   }
