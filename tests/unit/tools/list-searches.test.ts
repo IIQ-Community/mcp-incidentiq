@@ -41,15 +41,30 @@ describe('team_search', () => {
   );
 
   it('filters the team list by name or description', async () => {
-    const result = json(await handleTeamTool('team_search', { searchText: 'chromebook' }, testClient()));
-    expect(result.Items.map((t: any) => t.TeamId)).toEqual(['t2']);
-    expect(result.Paging.TotalRows).toBe(1);
+    const text = (await handleTeamTool('team_search', { searchText: 'chromebook' }, testClient())).content[0].text;
+    expect(text).toBe('Found 1 teams (showing 1):\n\n• Device Repair\n  Description: Chromebook depot\n  ID: t2\n\nPage 1 of 1');
   });
 
   it('pages the filtered list', async () => {
-    const result = json(await handleTeamTool('team_search', { pageSize: 2, pageIndex: 1 }, testClient()));
-    expect(result.Items.map((t: any) => t.TeamId)).toEqual(['t3']);
-    expect(result.Paging).toMatchObject({ PageIndex: 1, PageSize: 2, PageCount: 2, TotalRows: 3 });
+    const text = (await handleTeamTool('team_search', { pageSize: 2, pageIndex: 1 }, testClient())).content[0].text;
+    expect(text).toBe('Found 3 teams (showing 1):\n\n• Help Desk\n  Description: Tier 1 phones\n  ID: t3\n\nPage 2 of 2');
+  });
+
+  it('says when nothing matches', async () => {
+    const text = (await handleTeamTool('team_search', { searchText: 'zzz' }, testClient())).content[0].text;
+    expect(text).toBe('No teams match your search.');
+  });
+
+  it('notes when the team list was too large to read completely', async () => {
+    // Every page comes back full, so iiqListAll stops at its page cap and reports truncation.
+    server.use(http.get(`${BASE}/teams/all`, ({ request }) => {
+      const s = Number(new URL(request.url).searchParams.get('$s'));
+      const items = Array.from({ length: s }, (_, i) => ({ TeamId: `t${i}`, TeamName: 'Bulk Team' }));
+      return HttpResponse.json({ Items: items, ItemCount: s, Paging: { TotalRows: 50000 } });
+    }));
+    const text = (await handleTeamTool('team_search', { pageSize: 1 }, testClient())).content[0].text;
+    expect(text).toMatch(/^Found 10000 teams \(showing 1\):/);
+    expect(text.endsWith('Note: the full list was too large to read completely; results may be incomplete.')).toBe(true);
   });
 });
 

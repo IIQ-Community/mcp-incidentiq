@@ -7,7 +7,7 @@
  * the code before the refactor; any change to it is a behaviour change, not a refresh.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type RequestHandler } from 'msw';
 import { setupServer } from 'msw/node';
 import { createToolRouter } from '../../src/router';
 
@@ -61,6 +61,32 @@ function valueFor(key: string, schema: Schema): unknown {
 }
 
 const router = createToolRouter();
+
+const API = 'https://test.incidentiq.com/api/v1.0';
+const paged = (rows: object[]) => ({ Items: rows, ItemCount: rows.length, Paging: { TotalRows: rows.length, PageIndex: 0, PageCount: 1 } });
+
+// #118: realistic per-tool IIQ shapes for the modules that format their own text. Applied with
+// server.use() inside record() and reset after it, so a fixture never reaches another tool's entry
+// (/purchaseorders and /tickets/:id/sla are shared with parts and tickets). ROW/BODY stay unchanged.
+const TEAMS = [
+  { TeamId: GUID, TeamName: 'Golden Team', MembersCount: 6, Description: 'Chromebook depot', CreatedByName: 'Pat Admin',
+    IsAssignable: true, CreatedDate: '2024-08-01T09:15:00' },
+  { TeamId: `${GUID.slice(0, -1)}1`, TeamName: 'Sparse Team', MembersCount: 1, IsAssignable: false, CreatedDate: '2024-08-02T00:00:00' },
+];
+const TEAM_HANDLERS = [
+  http.get(`${API}/teams/all`, () => HttpResponse.json(paged(TEAMS))),
+  http.get(`${API}/teams/:id/members`, () => HttpResponse.json(paged([
+    { UserId: GUID, Name: 'Gold Row', Email: 'gold.row@example.org', LocationName: 'Golden School', Role: { Name: 'Agent' } },
+    { UserId: `${GUID.slice(0, -1)}1`, Name: 'Sparse Member' },
+  ]))),
+  http.get(`${API}/teams/:id`, () => HttpResponse.json({ Item: TEAMS[0] })),
+];
+const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  team_get_all: TEAM_HANDLERS,
+  team_search: TEAM_HANDLERS,
+  team_get: TEAM_HANDLERS,
+  team_get_members: TEAM_HANDLERS,
+};
 
 function argsFor(toolName: string): Record<string, unknown> {
   const tool = router.listTools().find((t) => t.name === toolName)!;
@@ -130,11 +156,15 @@ describe('golden tool output', () => {
 
 async function record(name: string, args: Record<string, unknown>): Promise<{ text: string; requests: string[] }> {
   requests.length = 0;
+  const fixtures = CASE_FIXTURES[name];
+  if (fixtures) server.use(...fixtures);
   let text: string;
   try {
     text = (await router.callTool(name, args)).content.map((c) => c.text).join('\n');
   } catch (error) {
     text = `THROWN: ${(error as Error).message}`;
+  } finally {
+    if (fixtures) server.resetHandlers();
   }
   return { text, requests: [...requests] };
 }
