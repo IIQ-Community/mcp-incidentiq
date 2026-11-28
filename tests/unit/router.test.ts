@@ -230,10 +230,10 @@ describe('tool router', () => {
     expect(result.content).toEqual([{ type: 'text', text: 'No parts found in inventory.' }]);
   });
 
-  it('JSON-encodes raw handler data', async () => {
+  it('passes SLA text through unchanged', async () => {
     server.use(http.get(`${BASE}/slas`, () => HttpResponse.json({ Items: [{ Name: 'Standard' }] })));
     const result = await router.callTool('sla_list', {});
-    expect(result.content[0].text).toContain('Standard');
+    expect(result.content).toEqual([{ type: 'text', text: 'SLAs (1):\n\n• Standard' }]);
   });
 
   it('analytics tools use the client the router was built with', async () => {

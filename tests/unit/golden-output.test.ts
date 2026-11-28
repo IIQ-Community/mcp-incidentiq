@@ -93,7 +93,27 @@ const PO_HANDLERS = [
   http.get(`${API}/purchaseorders`, () => HttpResponse.json(paged(POS))),
   http.get(`${API}/purchaseorders/:id`, () => HttpResponse.json({ Item: POS[0] })),
 ];
+// The extra sla_get_ticket_status case asks for ticket ...950f, whose SLA record has fields.
+const SLA_TICKET = `${GUID.slice(0, -1)}f`;
+const SLA_HANDLERS = [
+  http.get(`${API}/slas`, () => HttpResponse.json(paged([
+    { SlaId: GUID, Name: 'Standard', IsActive: true, Description: 'Business hours' },
+    { SlaId: `${GUID.slice(0, -1)}1`, Name: 'Legacy', IsActive: false, Description: '' },
+  ]))),
+  http.get(`${API}/metrics/types`, () => HttpResponse.json(paged([{ MetricTypeId: GUID, Name: 'Response' }]))),
+  http.get(`${API}/metrics`, () => HttpResponse.json(paged([
+    { MetricId: GUID, Name: 'First response', Value: 4, Unit: 'hours', IsActive: true },
+    { MetricId: `${GUID.slice(0, -1)}1`, Name: 'Resolution', Value: 0, IsActive: false },
+  ]))),
+  http.get(`${API}/tickets/:id/sla`, ({ params }) => HttpResponse.json(params.id === SLA_TICKET
+    ? { Item: { TicketId: SLA_TICKET, SlaName: 'Standard', IsBreached: false } }
+    : { Item: { TicketId: params.id } })),
+];
 const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  sla_list: SLA_HANDLERS,
+  sla_get_metrics: SLA_HANDLERS,
+  sla_get_metric_types: SLA_HANDLERS,
+  sla_get_ticket_status: SLA_HANDLERS,
   purchaseorder_get_all: PO_HANDLERS,
   purchaseorder_search: PO_HANDLERS,
   purchaseorder_get: PO_HANDLERS,
@@ -119,6 +139,7 @@ const EXTRA_CASES: [string, Record<string, unknown>][] = [
   ['ticket_set_sensitivity', { ticketId: GUID, isSensitive: true }],
   ['ticket_confirm_issue', { ticketId: GUID, isConfirmed: true }],
   ['asset_get_favorites', { userId: GUID, includeAll: true }],
+  ['sla_get_ticket_status', { ticket_id: `${GUID.slice(0, -1)}f` }],
 ];
 
 // Notification writes report success only when IIQ answers `StatusCode: 200`, which BODY lacks.

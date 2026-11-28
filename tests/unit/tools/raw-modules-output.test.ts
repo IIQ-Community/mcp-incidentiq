@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { handleTeamTool } from '../../../src/tools/teams';
 import { handlePurchaseOrderTool } from '../../../src/tools/purchaseorders';
+import { formatTicketSla, handleSlaTool } from '../../../src/tools/slas';
 import { testClient } from '../../helpers/client';
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
@@ -160,5 +161,81 @@ describe('purchase order tools', () => {
     expect(text(await handlePurchaseOrderTool('purchaseorder_get', { purchaseOrderId: P1 }, testClient()))).toBe(
       `Purchase order ${P1} not found.`
     );
+  });
+});
+
+describe('formatTicketSla (D2)', () => {
+  const TICKET = '77777777-7777-4777-8777-777777777777';
+  it.each([
+    ['null', null],
+    ['TicketId only', { TicketId: TICKET }],
+    ['whitespace and object-only metadata', { TicketId: TICKET, SlaName: '   ', Policy: { Name: 'x' }, Steps: [1] }],
+  ])('says no SLA is assigned for %s', (_label, record) => {
+    expect(text(formatTicketSla(TICKET, record as Record<string, unknown> | null))).toBe(`No SLA assigned to ticket ${TICKET}.`);
+  });
+
+  it('lists present scalar fields sorted by key, keeping false and 0', () => {
+    expect(text(formatTicketSla(TICKET, { TicketId: TICKET, SlaName: 'Standard', IsBreached: false, MinutesLeft: 0, Meta: {} }))).toBe(
+      `SLA for ticket ${TICKET}:\nIsBreached: false\nMinutesLeft: 0\nSlaName: Standard`
+    );
+  });
+});
+
+describe('SLA tools', () => {
+  const S1 = '88888888-8888-4888-8888-888888888888';
+  const S2 = '99999999-9999-4999-8999-999999999999';
+  const TICKET = '77777777-7777-4777-8777-777777777777';
+
+  it('sla_list prints active state, description and ID', async () => {
+    server.use(http.get(`${BASE}/slas`, () => HttpResponse.json(page([
+      { SlaId: S1, Name: 'Standard', IsActive: true, Description: 'Business hours' },
+      { SlaId: S2, Name: 'Legacy', IsActive: false, Description: ' ' },
+    ]))));
+    expect(text(await handleSlaTool('sla_list', {}, testClient()))).toBe(
+      `SLAs (2):\n\n• Standard — Active\n  Description: Business hours\n  ID: ${S1}\n\n• Legacy — Inactive\n  ID: ${S2}`
+    );
+    server.use(http.get(`${BASE}/slas`, () => HttpResponse.json(page([]))));
+    expect(text(await handleSlaTool('sla_list', undefined, testClient()))).toBe('No SLAs configured.');
+  });
+
+  it('sla_get_metrics prints value and unit only when IIQ sent them', async () => {
+    server.use(http.get(`${BASE}/metrics`, () => HttpResponse.json(page([
+      { MetricId: S1, Name: 'First response', Value: 4, Unit: 'hours' },
+      { MetricId: S2, Name: 'Resolution', Value: 0 },
+      { Name: 'Unset', Value: 'n/a', Unit: 'days' },
+    ]))));
+    expect(text(await handleSlaTool('sla_get_metrics', {}, testClient()))).toBe(
+      `SLA metrics (3):\n\n• First response — 4 hours\n  ID: ${S1}\n\n• Resolution — 0\n  ID: ${S2}\n\n• Unset`
+    );
+    server.use(http.get(`${BASE}/metrics`, () => HttpResponse.json(page([]))));
+    expect(text(await handleSlaTool('sla_get_metrics', {}, testClient()))).toBe('No SLA metrics found.');
+  });
+
+  it('sla_get_metric_types prints names and IDs', async () => {
+    server.use(http.get(`${BASE}/metrics/types`, () => HttpResponse.json(page([{ MetricTypeId: S1, Name: 'Response' }, {}]))));
+    expect(text(await handleSlaTool('sla_get_metric_types', {}, testClient()))).toBe(
+      `SLA metric types (2):\n\n• Response\n  ID: ${S1}\n\n• (unnamed)`
+    );
+    server.use(http.get(`${BASE}/metrics/types`, () => HttpResponse.json(page([]))));
+    expect(text(await handleSlaTool('sla_get_metric_types', {}, testClient()))).toBe('No SLA metric types found.');
+  });
+
+  it('sla_get_ticket_status reports no SLA for the TicketId-only record IIQ returns', async () => {
+    server.use(http.get(`${BASE}/tickets/${TICKET}/sla`, () => HttpResponse.json({ Item: { TicketId: TICKET } })));
+    expect(text(await handleSlaTool('sla_get_ticket_status', { ticket_id: TICKET }, testClient()))).toBe(
+      `No SLA assigned to ticket ${TICKET}.`
+    );
+  });
+
+  it('sla_get_ticket_status lists the SLA fields when IIQ sends them', async () => {
+    server.use(http.get(`${BASE}/tickets/${TICKET}/sla`, () =>
+      HttpResponse.json({ Item: { TicketId: TICKET, SlaName: 'Standard', IsBreached: false } })));
+    expect(text(await handleSlaTool('sla_get_ticket_status', { ticket_id: TICKET }, testClient()))).toBe(
+      `SLA for ticket ${TICKET}:\nIsBreached: false\nSlaName: Standard`
+    );
+  });
+
+  it('sla_get_ticket_status still requires ticket_id', async () => {
+    expect(text(await handleSlaTool('sla_get_ticket_status', {}, testClient()))).toBe('Error: ticket_id is required');
   });
 });

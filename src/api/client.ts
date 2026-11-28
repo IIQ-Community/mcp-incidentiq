@@ -518,13 +518,20 @@ export class IncidentIQClient {
     return response.Items || [];
   }
 
-  // Get ticket SLA status
-  async getTicketSLA(ticketId: string): Promise<any | null> {
-    const response = await this.request<any>({
+  /**
+   * Ticket SLA record, or null. IIQ wraps it as `{ Item }`; a null `Item`, an array or an empty body is
+   * not a record. Note IIQ returns `{ Item: { TicketId } }` when no SLA is assigned (probed 2026-11-27).
+   */
+  async getTicketSLA(ticketId: string): Promise<Record<string, unknown> | null> {
+    const response = await this.request<unknown>({
       method: 'GET',
       url: `/tickets/${pathSegment(ticketId)}/sla`
     });
-    return response.Item || response || null;
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === 'object' && value !== null && !Array.isArray(value);
+    if (!isRecord(response)) return null;
+    if ('Item' in response) return isRecord(response.Item) ? response.Item : null;
+    return response;
   }
 
   // ========== View Management (NEW) ==========

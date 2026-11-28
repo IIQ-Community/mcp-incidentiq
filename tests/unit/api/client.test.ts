@@ -358,6 +358,24 @@ describe('IncidentIQClient', () => {
         const sla = await client.getTicketSLA('ticket-123');
         expect(sla).toBeDefined();
       });
+
+      // #118: unwrap IIQ's { Item } envelope; anything that is not one record is "no SLA record".
+      it.each([
+        ['{ Item: null }', { Item: null }, null],
+        ['{ Item: [array] }', { Item: ['value'] }, null],
+        ['a top-level array', [{ TicketId: 't1' }], null],
+        ['a null body', null, null],
+        ['{ Item: record }', { Item: { TicketId: 't1', SlaName: 'Standard' } }, { TicketId: 't1', SlaName: 'Standard' }],
+        ['a bare record', { TicketId: 't1', SlaName: 'Standard' }, { TicketId: 't1', SlaName: 'Standard' }],
+      ])('getTicketSLA returns the record or null for %s', async (_label, body, expected) => {
+        server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => HttpResponse.json(body)));
+        expect(await client.getTicketSLA('t1')).toEqual(expected);
+      });
+
+      it('getTicketSLA returns null for an empty body', async () => {
+        server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => new HttpResponse(null, { status: 200 })));
+        expect(await client.getTicketSLA('t1')).toBeNull();
+      });
     });
 
     describe('View Management', () => {
