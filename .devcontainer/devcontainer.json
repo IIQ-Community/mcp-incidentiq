@@ -17,6 +17,7 @@
     // shutdown delete another's live session FIFO, triggering Pilot's no-backoff
     // pipe-reader loop and runaway logs that fill the disk. Keep sessions+logs
     // container-local (license/config still shared via the .pilot bind above).
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.qualitylayer,target=/root/.qualitylayer,type=bind,consistency=cached",
     "source=pilot-sessions-${devcontainerId},target=/root/.pilot/sessions,type=volume",
     "source=pilot-logs-${devcontainerId},target=/root/.pilot/logs,type=volume",
     "source=${localEnv:HOME}${localEnv:USERPROFILE}/.claude.json,target=/root/.claude.json,type=bind,consistency=cached"
