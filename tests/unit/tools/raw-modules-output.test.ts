@@ -9,6 +9,7 @@ import { server } from '../../mocks/server';
 import { handleTeamTool } from '../../../src/tools/teams';
 import { handlePurchaseOrderTool } from '../../../src/tools/purchaseorders';
 import { formatTicketSla, handleSlaTool } from '../../../src/tools/slas';
+import { handleViewTool } from '../../../src/tools/views';
 import { testClient } from '../../helpers/client';
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
@@ -237,5 +238,42 @@ describe('SLA tools', () => {
 
   it('sla_get_ticket_status still requires ticket_id', async () => {
     expect(text(await handleSlaTool('sla_get_ticket_status', {}, testClient()))).toBe('Error: ticket_id is required');
+  });
+});
+
+describe('view tools', () => {
+  const V1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const V2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const ROUTES: Array<[string, string, string, string]> = [
+    ['view_list_all', '/views', 'Views', 'No views configured.'],
+    ['view_list_user', '/users/views', 'Your views', 'No views saved for you.'],
+    ['view_list_tickets', '/views/tickets', 'Ticket views', 'No ticket views configured.'],
+    ['view_list_assets', '/views/assets', 'Asset views', 'No asset views configured.'],
+    ['view_list_users', '/views/users', 'User views', 'No user views configured.'],
+  ];
+
+  it('view_list_all prints only the views IIQ returned, with column, filter, page-size and sort details', async () => {
+    server.use(http.get(`${BASE}/views`, () => HttpResponse.json(page([
+      { ViewId: V1, Name: 'My Open Tickets', ViewTypeId: 1, PageSize: 50, Sort: { Field: 'CreatedDate', Direction: 'Descending' },
+        Filters: [{ Facet: 'status' }], Columns: [1, 2, 3, 4, 5, 6].map((n) => ({ Field: `C${n}` })) },
+      { ViewId: V2, Name: 'N/A report', PageSize: 25, Columns: [{ Field: 'A' }] },
+      { Name: 'Sorted only', Sort: { Field: 'Name' } },
+    ]))));
+    expect(text(await handleViewTool('view_list_all', {}, testClient()))).toBe(
+      'Views (3):\n\n' +
+      `• My Open Tickets — 6 columns, 1 filter, 50 rows/page\n  Sort: CreatedDate Descending\n  ID: ${V1}\n\n` +
+      `• N/A report — 1 column, 25 rows/page\n  ID: ${V2}\n\n` +
+      '• Sorted only\n  Sort: Name'
+    );
+  });
+
+  it.each(ROUTES)('%s lists its own route under its own title', async (name, route, title) => {
+    server.use(http.get(`${BASE}${route}`, () => HttpResponse.json(page([{ ViewId: V1, Name: 'Only view', Filters: [] }]))));
+    expect(text(await handleViewTool(name, {}, testClient()))).toBe(`${title} (1):\n\n• Only view — 0 filters\n  ID: ${V1}`);
+  });
+
+  it.each(ROUTES)('%s prints its empty text and no suggested views', async (name, route, _title, empty) => {
+    server.use(http.get(`${BASE}${route}`, () => HttpResponse.json(page([]))));
+    expect(text(await handleViewTool(name, undefined, testClient()))).toBe(empty);
   });
 });

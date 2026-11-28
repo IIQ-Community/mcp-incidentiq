@@ -109,7 +109,25 @@ const SLA_HANDLERS = [
     ? { Item: { TicketId: SLA_TICKET, SlaName: 'Standard', IsBreached: false } }
     : { Item: { TicketId: params.id } })),
 ];
+// "My Open Tickets" was one of the old invented suggestions: here it is a real returned view.
+const ONE_VIEW = paged([{ ViewId: GUID, Name: 'Golden View', PageSize: 25, Columns: [{ Field: 'Name' }], Filters: [] }]);
+const VIEW_HANDLERS = [
+  http.get(`${API}/views`, () => HttpResponse.json(paged([
+    { ViewId: GUID, Name: 'My Open Tickets', ViewTypeId: 1, PageSize: 50, Sort: { Field: 'CreatedDate', Direction: 'Descending' },
+      Filters: [{ Facet: 'status' }], Columns: [1, 2, 3, 4, 5, 6].map((n) => ({ Field: `Column${n}` })) },
+    { ViewId: `${GUID.slice(0, -1)}1`, Name: 'N/A report', ViewTypeId: 1, PageSize: 25, Columns: [{ Field: 'A' }, { Field: 'B' }] },
+  ]))),
+  http.get(`${API}/views/tickets`, () => HttpResponse.json(paged([]))),
+  http.get(`${API}/views/assets`, () => HttpResponse.json(ONE_VIEW)),
+  http.get(`${API}/views/users`, () => HttpResponse.json(ONE_VIEW)),
+  http.get(`${API}/users/views`, () => HttpResponse.json(ONE_VIEW)),
+];
 const CASE_FIXTURES: Record<string, RequestHandler[]> = {
+  view_list_all: VIEW_HANDLERS,
+  view_list_user: VIEW_HANDLERS,
+  view_list_tickets: VIEW_HANDLERS,
+  view_list_assets: VIEW_HANDLERS,
+  view_list_users: VIEW_HANDLERS,
   sla_list: SLA_HANDLERS,
   sla_get_metrics: SLA_HANDLERS,
   sla_get_metric_types: SLA_HANDLERS,

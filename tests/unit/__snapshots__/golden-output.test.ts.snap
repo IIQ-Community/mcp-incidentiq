@@ -1545,15 +1545,14 @@ exports[`golden tool output > view_list_all {} 1`] = `
   "requests": [
     "GET /api/v1.0/views",
   ],
-  "text": "{
-  "count": 1,
-  "views": [
-    {
-      "name": "Golden Row"
-    }
-  ],
-  "message": "Retrieved all views"
-}",
+  "text": "Views (2):
+
+• My Open Tickets — 6 columns, 1 filter, 50 rows/page
+  Sort: CreatedDate Descending
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e
+
+• N/A report — 2 columns, 25 rows/page
+  ID: 0f8fad5b-d9cb-469f-a165-708677289501",
 }
 `;
 
@@ -1562,22 +1561,10 @@ exports[`golden tool output > view_list_assets {} 1`] = `
   "requests": [
     "GET /api/v1.0/views/assets",
   ],
-  "text": "{
-  "count": 1,
-  "views": [
-    {
-      "name": "Golden Row"
-    }
-  ],
-  "common_views": [
-    "Chromebook Inventory",
-    "iPad Inventory",
-    "Warranty Expiring",
-    "Devices for Repair",
-    "Available Loaners"
-  ],
-  "message": "Retrieved asset views"
-}",
+  "text": "Asset views (1):
+
+• Golden View — 1 column, 0 filters, 25 rows/page
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e",
 }
 `;
 
@@ -1586,22 +1573,7 @@ exports[`golden tool output > view_list_tickets {} 1`] = `
   "requests": [
     "GET /api/v1.0/views/tickets",
   ],
-  "text": "{
-  "count": 1,
-  "views": [
-    {
-      "name": "Golden Row"
-    }
-  ],
-  "common_views": [
-    "My Open Tickets",
-    "Unassigned Tickets",
-    "Urgent Tickets",
-    "Overdue Tickets",
-    "Building Tickets"
-  ],
-  "message": "Retrieved ticket views"
-}",
+  "text": "No ticket views configured.",
 }
 `;
 
@@ -1610,15 +1582,10 @@ exports[`golden tool output > view_list_user {} 1`] = `
   "requests": [
     "GET /api/v1.0/users/views",
   ],
-  "text": "{
-  "count": 1,
-  "views": [
-    {
-      "name": "Golden Row"
-    }
-  ],
-  "message": "Retrieved user views"
-}",
+  "text": "Your views (1):
+
+• Golden View — 1 column, 0 filters, 25 rows/page
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e",
 }
 `;
 
@@ -1627,21 +1594,9 @@ exports[`golden tool output > view_list_users {} 1`] = `
   "requests": [
     "GET /api/v1.0/views/users",
   ],
-  "text": "{
-  "count": 1,
-  "views": [
-    {
-      "name": "Golden Row"
-    }
-  ],
-  "common_views": [
-    "Student Directory",
-    "Staff Directory",
-    "IT Agents",
-    "New Users",
-    "Inactive Users"
-  ],
-  "message": "Retrieved user directory views"
-}",
+  "text": "User views (1):
+
+• Golden View — 1 column, 0 filters, 25 rows/page
+  ID: 0f8fad5b-d9cb-469f-a165-70867728950e",
 }
 `;
