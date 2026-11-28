@@ -204,10 +204,11 @@ describe('SLA tools', () => {
     server.use(http.get(`${BASE}/metrics`, () => HttpResponse.json(page([
       { MetricId: S1, Name: 'First response', Value: 4, Unit: 'hours' },
       { MetricId: S2, Name: 'Resolution', Value: 0 },
-      { Name: 'Unset', Value: 'n/a', Unit: 'days' },
+      { Name: 'Unit only', Value: 'n/a', Unit: 'days' },
+      { Name: 'Neither', Unit: ' ' },
     ]))));
     expect(text(await handleSlaTool('sla_get_metrics', {}, testClient()))).toBe(
-      `SLA metrics (3):\n\n• First response — 4 hours\n  ID: ${S1}\n\n• Resolution — 0\n  ID: ${S2}\n\n• Unset`
+      `SLA metrics (4):\n\n• First response — 4 hours\n  ID: ${S1}\n\n• Resolution — 0\n  ID: ${S2}\n\n• Unit only — days\n\n• Neither`
     );
     server.use(http.get(`${BASE}/metrics`, () => HttpResponse.json(page([]))));
     expect(text(await handleSlaTool('sla_get_metrics', {}, testClient()))).toBe('No SLA metrics found.');
@@ -379,5 +380,28 @@ describe('notification tools', () => {
     expect(text(await handleNotificationTool(name, args, testClient()))).toBe(ok);
     server.use(http.post(`${BASE}${route}`, () => HttpResponse.json({ StatusCode: 400 })));
     expect(text(await handleNotificationTool(name, args, testClient()))).toBe(failed);
+  });
+});
+
+// Codex review (#118): every paged notification list must render the requested later page, not only unread.
+describe('notification lists render a successful later page', () => {
+  const N = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, '0')}`;
+  it.each([
+    ['notification_query', 'post', '/notifications', { include_read: false }],
+    ['notification_get_unarchived', 'get', '/notifications/unarchived', {}],
+  ] as const)('%s returns the rows of the requested page', async (name, method, route, filters) => {
+    const seen: Array<{ p: string | null; s: string | null; body?: unknown }> = [];
+    server.use(http[method](`${BASE}${route}`, async ({ request }) => {
+      const url = new URL(request.url);
+      const p = url.searchParams.get('$p');
+      seen.push({ p, s: url.searchParams.get('$s'), ...(method === 'post' ? { body: await request.json() } : {}) });
+      const ids = p === '2' ? [21, 22] : [1, 2];
+      return HttpResponse.json(page(ids.map((n) => ({ NotificationId: N(n), Subject: `Row ${n}`, IsRead: true })), 50));
+    }));
+    expect(text(await handleNotificationTool(name, { ...filters, pageIndex: 2, pageSize: 10 }, testClient()))).toBe(
+      `Found 50 notifications (showing 2):\n\n• Row 21\n  ID: ${N(21)}\n\n• Row 22\n  ID: ${N(22)}\n\nPage 3 of 5`
+    );
+    expect(seen).toEqual([{ p: '2', s: '10',
+      ...(method === 'post' ? { body: { IncludeRead: false, IncludeArchived: false, IncludeUnarchived: true } } : {}) }]);
   });
 });

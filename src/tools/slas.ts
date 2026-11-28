@@ -4,7 +4,7 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { isPresent, lines } from '../api/format.js';
+import { isPresent, lines, shown } from '../api/format.js';
 import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for SLA tracking. */
@@ -53,7 +53,6 @@ interface Sla { SlaId?: string; Name?: string; IsActive?: boolean; Description?:
 interface SlaMetric { MetricId?: string; Name?: string; Value?: number; Unit?: string }
 interface SlaMetricType { MetricTypeId?: string; Name?: string }
 
-const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
 const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
 const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
 
@@ -68,10 +67,10 @@ function slaRow(sla: Sla): string {
 }
 
 function metricRow(metric: SlaMetric): string {
-  const value = typeof metric.Value === 'number' && Number.isFinite(metric.Value)
-    ? ` — ${metric.Value}${shown(metric.Unit) ? ` ${shown(metric.Unit)}` : ''}`
-    : '';
-  return lines([`• ${nameOf(metric.Name)}${value}`, idLine(metric.MetricId)]);
+  // Value and Unit print independently: each only when IIQ sent it.
+  const value = typeof metric.Value === 'number' && Number.isFinite(metric.Value) ? String(metric.Value) : undefined;
+  const summary = [value, shown(metric.Unit)].filter((part) => part !== undefined).join(' ');
+  return lines([`• ${nameOf(metric.Name)}${summary ? ` — ${summary}` : ''}`, idLine(metric.MetricId)]);
 }
 
 function metricTypeRow(type: SlaMetricType): string {

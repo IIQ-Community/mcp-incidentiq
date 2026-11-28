@@ -6,7 +6,7 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { displayDay, isPresent, lines, segments } from '../api/format.js';
+import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
 import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import type { PaginatedResponse } from '../types/common.js';
@@ -124,7 +124,6 @@ export const purchaseOrderTools: ToolDefinition[] = [
   },
 ];
 
-const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const money = (label: string, value: unknown) => (isNumber(value) ? `${label}$${value}` : undefined);
 

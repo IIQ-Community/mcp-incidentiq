@@ -10,6 +10,11 @@ export function isPresent(value: unknown): boolean {
   return typeof value === 'boolean';
 }
 
+/** A present value as trimmed display text, else undefined (so its line or segment is omitted). */
+export function shown(value: unknown): string | undefined {
+  return isPresent(value) ? String(value).trim() : undefined;
+}
+
 /**
  * The leading `YYYY-MM-DD` of an IIQ date string when it is a real calendar day, else undefined.
  * IIQ dates carry no offset, so the day is read from the text rather than converted through a timezone.

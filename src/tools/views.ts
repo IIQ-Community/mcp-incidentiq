@@ -4,7 +4,7 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { isPresent, lines } from '../api/format.js';
+import { isPresent, lines, shown } from '../api/format.js';
 import { textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for customizable data views. */
@@ -62,7 +62,6 @@ interface IIQView {
   Columns?: unknown[];
 }
 
-const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 function viewRow(view: IIQView): string {

@@ -151,10 +151,10 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 - `notification_query` - Search notifications with filters
 - `notification_get_unread` - Get unread notifications
 - `notification_get_unarchived` - Get unarchived notifications
-
-The three notification lists are paged: pass `pageIndex` (0-based, default 0) and `pageSize` (default 20). The header shows IncidentIQ's total match count.
 - `notification_mark_all_read` - Mark all as read
 - `notification_mark_read` - Mark specific notification as read
+
+The three notification lists (`notification_query`, `notification_get_unread`, `notification_get_unarchived`) are paged: pass `pageIndex` (0-based, default 0) and `pageSize` (default 20). The header shows IncidentIQ's total match count.
 
 #### 📊 Analytics (6 tools)
 - `analytics_asset_audit_coverage` - Asset counts by audit-policy coverage, with share of total

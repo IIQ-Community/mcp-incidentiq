@@ -4,7 +4,7 @@
  */
 
 import type { IncidentIQClient } from '../api/client.js';
-import { displayDay, isPresent, lines, segments } from '../api/format.js';
+import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
 import { formatListPage, iiqServerTotal, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import type { IIQNotification, IIQNotificationEmail, PaginatedResponse } from '../types/common.js';
 import { textResult, type ToolDefinition, type ToolResult } from './result.js';
@@ -115,7 +115,6 @@ export const notificationTools: ToolDefinition[] = [
   }
 ];
 
-const shown = (value: unknown): string | undefined => (isPresent(value) ? String(value).trim() : undefined);
 const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
 const daySuffix = (value: unknown): string => {
   const day = displayDay(value);
