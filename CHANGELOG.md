@@ -5,6 +5,22 @@ All notable changes to MCP IncidentIQ will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# [0.7.0](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.6.1...v0.7.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* **slas:** print an SLA metric's unit even when it has no value ([70fa6fb](https://github.com/IIQ-Community/mcp-incidentiq/commit/70fa6fb6893a0228dd3052086342f57a4fae44c2)), closes [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+* **slas:** stop reporting an SLA for every ticket, and print SLAs as text ([4304dd0](https://github.com/IIQ-Community/mcp-incidentiq/commit/4304dd0f51e04bc53449c86f8e86a06dcf86efbc)), closes [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+* **tools:** stop advertising the 16 team and purchase order tools IIQ cannot back ([41bf1a4](https://github.com/IIQ-Community/mcp-incidentiq/commit/41bf1a4b22772f8095d8b2cbf608d932cdba4c45)), closes [#98](https://github.com/IIQ-Community/mcp-incidentiq/issues/98) [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+* **tools:** stop ticket_get_sla reporting an SLA, and show the PO purchase count ([b75df16](https://github.com/IIQ-Community/mcp-incidentiq/commit/b75df1644bc674844a4c4e04e5644facb9e41620)), closes [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+* **views:** list only the district's real views, as text ([35bf574](https://github.com/IIQ-Community/mcp-incidentiq/commit/35bf57494b9cb4fc4ecf6264a50e8c5de88021a6)), closes [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+
+
+### Features
+
+* **notifications:** page notification lists and print notifications as text ([23469fd](https://github.com/IIQ-Community/mcp-incidentiq/commit/23469fdc2520143ceab2439382439a51c87486d9)), closes [#118](https://github.com/IIQ-Community/mcp-incidentiq/issues/118)
+
 ## [0.6.1](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.6.0...v0.6.1) (2026-11-26)
 
 
