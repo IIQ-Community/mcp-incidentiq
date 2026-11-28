@@ -11,7 +11,7 @@ This project creates a functional MCP (Model Context Protocol) server for Incide
 **🎉 PRODUCTION READY**: UAT successfully completed against a production K-12 school district instance. The project has been validated in production and is approved for deployment. Successfully pushed to GitHub (IIQ-Community/mcp-incidentiq).
 
 ### Core Implementation
-- **125 MCP Tools**: Every advertised tool has a handler; tools IncidentIQ cannot back are not advertised (issues #98, #112)
+- **109 MCP Tools**: Every advertised tool has a handler; tools IncidentIQ cannot back are not advertised (issues #98, #112, #118)
 - **13 Domain Modules**: Tickets, Users, Assets, Locations, Teams, Parts, Purchase Orders, Issues, Custom Fields, SLAs, Views, Notifications, Analytics
 - **Strongly Typed**: Complete TypeScript interfaces for all IncidentIQ API entities
 - **Error Handling**: Robust error handling with user-friendly messages
@@ -213,7 +213,7 @@ Every module in `src/tools/` (13 domains) follows one contract (#116):
 
 - **Exports**: `export const <domain>Tools: ToolDefinition[]` and
   `export async function handle<Domain>Tool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult>`.
-  Types and the `textResult`/`jsonResult` helpers live in `src/tools/result.ts`.
+  Types and the `textResult` helper live in `src/tools/result.ts`. Every tool prints text, never raw JSON (#118).
 - **Client is injected and required**: the router (`src/router.ts`) builds one `IncidentIQClient` and passes it to
   every handler. A module never creates a client (no `getClient`, `let client` or `new IncidentIQClient`), so it
   imports without an API key. Tests pass `testClient()` or `withClient(handler)` from `tests/helpers/client.ts`.

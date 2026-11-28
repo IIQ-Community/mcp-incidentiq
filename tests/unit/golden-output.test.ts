@@ -234,18 +234,33 @@ describe('golden tool output', () => {
   });
 
   it.each(cases)('%s %j', async (name, args) => {
-    expect(await record(name, args)).toMatchSnapshot();
+    const result = await record(name, args);
+    expectNoRawJson(name, result.text);
+    expect(result).toMatchSnapshot();
   });
 
   it.each(WRITE_SUCCESS_CASES)('%s %j when IIQ reports StatusCode 200', async (name, args) => {
     server.use(http.post('https://test.incidentiq.com/api/v1.0/notifications/*', () => HttpResponse.json({ StatusCode: 200 })));
     try {
-      expect(await record(name, args)).toMatchSnapshot();
+      const result = await record(name, args);
+      expectNoRawJson(name, result.text);
+      expect(result).toMatchSnapshot();
     } finally {
       server.resetHandlers();
     }
   });
 });
+
+// #118 criterion 2: the 5 modules that used to print raw JSON must print readable text for every recorded case.
+const TEXT_MODULES = /^(team_|purchaseorder_|sla_|view_|notification_)/;
+function expectNoRawJson(name: string, text: string): void {
+  if (!TEXT_MODULES.test(name)) return;
+  expect(text.trim(), `${name} printed nothing`).not.toBe('');
+  expect(text, `${name} failed`).not.toMatch(/^(Error:|THROWN:)/);
+  expect(text.trimStart(), `${name} printed raw JSON`).not.toMatch(/^[{[]/);
+  expect(text, `${name} printed [object Object]`).not.toContain('[object Object]');
+  expect(text, `${name} printed undefined`).not.toMatch(/\bundefined\b/);
+}
 
 async function record(name: string, args: Record<string, unknown>): Promise<{ text: string; requests: string[] }> {
   requests.length = 0;

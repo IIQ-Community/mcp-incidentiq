@@ -27,14 +27,14 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 - 💻 **Track technology assets** - Search and manage Chromebooks, iPads, and other devices
 - 👥 **Look up users** - Find students, staff, and parents in the district system
 - 🏫 **Navigate locations** - Access building and room information
-- 👪 **Coordinate teams** - View IT support teams, members, and workloads
+- 👪 **Coordinate teams** - View IT support teams and their members
 - 🔧 **Manage repairs** - Track parts inventory, purchase orders, and device repair workflows
 
 ## Features
 
 ### 📊 Comprehensive API Coverage
 
-**125 MCP tools**: 124 across 13 registered domain modules plus `test_connection`, all wired into the server and validated against a production K-12 district instance. Every advertised tool has a handler, and tools IncidentIQ cannot back (no endpoint, no data) are not advertised.
+**109 MCP tools**: 108 across 13 registered domain modules plus `test_connection`, all wired into the server and validated against a production K-12 district instance. Every advertised tool has a handler, and tools IncidentIQ cannot back (no endpoint, no data) are not advertised.
 
 | Module | Status | Tools |
 |--------|--------|-------|
@@ -42,9 +42,9 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 | Assets | ✅ Registered | 14 |
 | Users | ✅ Registered | 11 |
 | Locations | ✅ Registered | 11 |
-| Teams | ✅ Registered | 9 |
+| Teams | ✅ Registered | 4 |
 | Parts | ✅ Registered | 11 |
-| Purchase Orders | ✅ Registered | 14 |
+| Purchase Orders | ✅ Registered | 3 |
 | Issues | ✅ Registered | 6 |
 | Custom Fields | ✅ Registered | 12 |
 | SLAs | ✅ Registered | 4 |
@@ -108,10 +108,9 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 - `location_get_all_rooms` / `location_get_building_rooms` / `location_find_special_rooms` - Room lookups
 - `location_get_assets` - Assets at a location (use `user_get_by_location` for people, `ticket_search` with `locationIds` for tickets)
 
-#### 👪 Team Management (9 tools)
+#### 👪 Team Management (4 tools)
 - `team_get_all` / `team_search` - List or search IT support teams
-- `team_get` / `team_get_members` / `team_get_agents` - Team detail and roster
-- `team_get_tickets` / `team_get_locations` / `team_get_categories` / `team_get_stats` - Team context
+- `team_get` / `team_get_members` - Team detail and member roster
 
 #### 🔧 Parts & Repair (11 tools)
 - `parts_get_all` / `parts_search` / `parts_find_by_number` - Inventory lookup
@@ -120,11 +119,8 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 - `parts_get_suppliers` / `parts_get_supplier_details` - Suppliers
 - `parts_get_orders` - Purchase orders, filterable by created date
 
-#### 🧾 Purchase Orders (14 tools)
-- `purchaseorder_get_all` / `purchaseorder_search` / `purchaseorder_get` - PO lookup
-- `purchaseorder_get_pending` / `purchaseorder_get_approved` / `purchaseorder_get_completed` - By status
-- `purchaseorder_get_items` / `purchaseorder_get_parts` / `purchaseorder_get_attachments` - PO contents
-- `purchaseorder_get_history` / `purchaseorder_get_summary` / `purchaseorder_get_supplier` - PO context
+#### 🧾 Purchase Orders (3 tools)
+- `purchaseorder_get_all` / `purchaseorder_search` / `purchaseorder_get` - PO lookup, with budget, purchase count and approval state
 
 #### 🐞 Issue Types (6 tools)
 - `issues_get_types` / `issues_search_types` / `issues_get_type_details` - Issue type catalog
@@ -155,6 +151,8 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 - `notification_query` - Search notifications with filters
 - `notification_get_unread` - Get unread notifications
 - `notification_get_unarchived` - Get unarchived notifications
+
+The three notification lists are paged: pass `pageIndex` (0-based, default 0) and `pageSize` (default 20). The header shows IncidentIQ's total match count.
 - `notification_mark_all_read` - Mark all as read
 - `notification_mark_read` - Mark specific notification as read
 
@@ -413,9 +411,9 @@ This MCP server integrates with IncidentIQ's core modules:
 - ✅ **Asset Management** - Device tracking and inventory
 - ✅ **User Directory** - Student, staff, and parent lookup
 - ✅ **Locations** - Building and room management
-- ✅ **Teams** - IT support team rosters and workloads
+- ✅ **Teams** - IT support teams and member rosters
 - ✅ **Parts Inventory** - Repair parts tracking and supplier management
-- ✅ **Purchase Orders** - PO tracking by status, items, and history
+- ✅ **Purchase Orders** - PO lookup with budget, purchase count, and approval state
 - ✅ **Issue Types** - Issue/category catalog and K-12 issue templates
 - ✅ **Custom Fields** - District-specific data across all entities
 - ✅ **SLAs / Views / Notifications** - Compliance metrics, saved views, and email/notification access
