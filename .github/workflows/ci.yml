@@ -131,3 +131,29 @@ jobs:
           name: dist
           path: dist/
           retention-days: 7
+
+  # package.json engines allow Node >= 22, while the ci job runs Node 24. This job builds and runs the
+  # unit suite on Node 22 so a 24-only API cannot ship unnoticed. It is a separate job (not a matrix on
+  # ci) so the required "ci" context keeps its name; the ruleset requires "node22" as well.
+  node22:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npx vitest run
