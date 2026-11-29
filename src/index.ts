@@ -11,8 +11,9 @@ import dotenv from 'dotenv';
 // Load environment variables. quiet:true keeps dotenv's startup log off stdout: this
 // process speaks MCP JSON-RPC over stdout (StdioServerTransport below), so any stray stdout
 // write would corrupt the protocol stream. dotenv v17 changed the default to quiet:false, so
-// set it explicitly (the option is a no-op on the currently pinned 16.x, protective on 17.x).
-dotenv.config({ quiet: true });
+// set it explicitly. debug:false likewise overrides an inherited DOTENV_CONFIG_DEBUG, whose
+// lines dotenv writes to stdout (Codex review).
+dotenv.config({ quiet: true, debug: false });
 
 import { IncidentIQClient } from './api/client.js';
 import { ConfigError } from './config.js';

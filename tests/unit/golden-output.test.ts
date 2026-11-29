@@ -283,7 +283,7 @@ function expectNoRawJson(name: string, text: string): void {
  * print; "not found" answers are results, not failures. Checked beside the snapshot, which stays text-only.
  */
 const FAILURE_TEXT =
-  /^(Error: |Failed to mark |Analytics endpoint not available|Invalid email address|No user found for: |reportId must be a report GUID|Unable to retrieve current user)|may not be available/;
+  /^(Error: |Failed to mark |Analytics endpoint not available|Invalid email address|No user found for: |reportId must be a report GUID|Unable to retrieve current user)|may not be available|\(IncidentIQ returned 500\)|\nElements: unavailable \(/;
 function expectErrorFlag(name: string, text: string, isError: boolean | undefined): void {
   expect(isError === true, `${name} isError`).toBe(FAILURE_TEXT.test(text));
 }

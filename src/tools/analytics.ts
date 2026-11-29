@@ -253,14 +253,17 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
         if (detail.status === 'rejected') {
           // IIQ answers an unknown report ID with 500 (probe 2026-11-24); other failures use the shared path.
           if (detail.reason?.response?.status === 500) {
-            return text(`No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`);
+            // Flagged: a 500 may also be an outage, so a client must not read it as a clean answer (Codex review).
+            return errorResult(`No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`);
           }
           throw detail.reason;
         }
         const report = detail.value?.Item;
         if (!report) return text(`No report found for ID ${reportId}; use analytics_list_reports for valid IDs.`);
         const details = `Report: ${titleOf(report)}\nKey: ${report.ReportKey || 'N/A'} | Display Order: ${report.DisplayOrder} | Sidebar Visible: ${report.IsSidebarVisible ? 'Yes' : 'No'}\nID: ${report.ReportId}`;
-        return text(`${details}\n\n${renderElements(elements)}`);
+        const body = `${details}\n\n${renderElements(elements)}`;
+        // The details are kept, but a failed elements request is still a failed call (Codex review).
+        return elements.status === 'rejected' ? errorResult(body) : text(body);
       }
 
       default:

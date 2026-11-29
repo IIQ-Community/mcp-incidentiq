@@ -89,7 +89,8 @@ describe('stdio protocol', () => {
   afterAll(() => new Promise<void>((ok) => stub.close(() => ok())));
 
   it('writes only JSON-RPC to stdout and DEBUG_API lines to stderr', { timeout: 20_000 }, async () => {
-    const result = await run({ IIQ_API_BASE_URL: base, IIQ_API_KEY: KEY, DEBUG_API: '1' }, [
+    // DOTENV_CONFIG_DEBUG: dotenv's debug lines go to stdout unless the server turns them off (Codex review).
+    const result = await run({ IIQ_API_BASE_URL: base, IIQ_API_KEY: KEY, DEBUG_API: '1', DOTENV_CONFIG_DEBUG: 'true' }, [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stdio-test', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
