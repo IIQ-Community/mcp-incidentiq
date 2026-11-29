@@ -73,6 +73,8 @@ export class IncidentIQClient {
         const callerBeforeRedirect = config.beforeRedirect;
         config.beforeRedirect = (options, responseDetails, requestDetails) => {
           assertNotServicesPath(String(options.href ?? `${options.protocol}//${options.hostname}${options.path}`));
+          // Marks the request so a 404 after a redirect is never read as a clean record miss (notFoundResult).
+          Object.assign(config, { redirected: true });
           callerBeforeRedirect?.(options, responseDetails, requestDetails);
         };
         if (this.settings.debugApi) {

@@ -116,16 +116,17 @@ interface IssueDetail {
 const SITE_ISSUE_LOOKUPS_IN_FLIGHT = 4;
 
 /** `• Name (Category)` for one site issue; falls back to the IssueId when the lookup fails or has no Name. */
-async function siteIssueLine(client: IncidentIQClient, issueId: string): Promise<{ line: string; named: boolean }> {
+async function siteIssueLine(client: IncidentIQClient, issueId: string): Promise<{ line: string; named: boolean; failed: boolean }> {
   try {
     const response = await client.request<{ Item?: IssueDetail } & IssueDetail>({ method: 'GET', url: `/issues/${pathSegment(issueId)}` });
     const issue = response?.Item ?? response;
-    if (issue?.Name) return { line: `• ${issue.Name}${issue.IssueCategoryName ? ` (${issue.IssueCategoryName})` : ''}`, named: true };
+    if (issue?.Name) return { line: `• ${issue.Name}${issue.IssueCategoryName ? ` (${issue.IssueCategoryName})` : ''}`, named: true, failed: false };
   } catch {
     // One failed lookup must not fail the page; the IssueId still identifies the row, and the
     // page footer counts the misses so a systemic failure (e.g. 401) is not silent.
+    return { line: `• ${issueId}`, named: false, failed: true };
   }
-  return { line: `• ${issueId}`, named: false };
+  return { line: `• ${issueId}`, named: false, failed: false };
 }
 
 export const issuesTools: ToolDefinition[] = [
@@ -299,6 +300,8 @@ export async function handleIssuesTool(name: string, args: any, client: Incident
         if (unnamed > 0 && result.content[0]) {
           result.content[0].text += `\n\nNote: ${unnamed} of ${lines.length} issue names could not be read; those rows show the IssueId.`;
         }
+        // Every lookup on the page failed (e.g. 401): the rows stay, but the call did not do its job (Codex review).
+        if (lines.length > 0 && lines.every((l) => l.failed)) return errorResult(result.content[0]?.text ?? '');
         return result;
       }
       
