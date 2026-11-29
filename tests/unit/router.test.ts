@@ -16,6 +16,7 @@ import { handleSlaTool } from '../../src/tools/slas';
 import { handleTeamTool } from '../../src/tools/teams';
 import { handleTicketTool } from '../../src/tools/tickets';
 import { handleUserTool } from '../../src/tools/users';
+import { RECORD_LOOKUPS } from '../../src/tools/metadata';
 
 /**
  * Calls a module handler directly, bypassing the router's argument validation (Spec A), so these tests keep
@@ -367,7 +368,16 @@ describe('isError', () => {
 
   // Lookups by tag or serial name one asset, and IIQ answers 404 for an asset with no spares (verified
   // 2026-11-07): a 404 there is a "none" answer, not a failed call.
-  const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Pinned copy of RECORD_LOOKUPS (src/tools/metadata.ts): the tools allowed a clean 404, and their ID argument.
+  const RECORD_LOOKUP_ARGS: Record<string, string> = {
+    customfield_get_details: 'fieldId', customfield_get_type_details: 'typeId', customfield_get_options: 'fieldId',
+    issues_get_type_details: 'typeId', parts_get_details: 'partId', parts_get_supplier_details: 'supplierId',
+    parts_check_stock: 'partId', location_get_details: 'locationId', location_get_room_details: 'roomId',
+    user_get_details: 'userId',
+  };
+  it('pins the record lookups allowed a clean 404', () => {
+    expect(RECORD_LOOKUPS).toEqual(RECORD_LOOKUP_ARGS);
+  });
   const NONE_ON_404 = new Set(['asset_find_by_tag', 'asset_search_by_tag', 'asset_find_by_serial', 'asset_search_by_serial', 'asset_get_spares']);
 
   it.each([500, 404, 401])('flags every failed IIQ answer for every tool when IIQ answers %s', async (status) => {
@@ -391,8 +401,10 @@ describe('isError', () => {
       if (requests === before && tool.name !== 'user_get_current') noRequest.push(tool.name);
       // Codex review: the flag is asserted directly, not derived from the text. Every failed IIQ answer is a
       // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
-      // A clean 404 answer is allowed only when the failed request targeted one record (its path ends in an ID).
-      const namesRecord = GUID_RE.test(lastPath.split('/').pop() ?? '') || NONE_ON_404.has(tool.name);
+      // A clean 404 answer is allowed only for a pinned record lookup whose own record request failed.
+      const key = RECORD_LOOKUP_ARGS[tool.name];
+      const ownRecord = key !== undefined && lastPath.toLowerCase().endsWith(`/${String(argsFor(tool)[key] ?? '')}`.toLowerCase());
+      const namesRecord = ownRecord || NONE_ON_404.has(tool.name);
       const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
       if (result.isError === true) failures++;
       if (mustFail ? result.isError !== true : result.isError === true && !FAILURE_TEXT.test(text)) {
@@ -411,10 +423,16 @@ describe('isError', () => {
     ['location_get_assets (POST /assets)', 'location_get_assets', { locationId: GUID }, () => true],
     ['customfield_get_ticket_values when only the follow-up types request fails', 'customfield_get_ticket_values',
       { ticketId: GUID }, (path: string) => path.endsWith('/custom-fields/types')],
+    ['customfield_get_ticket_values when the values collection fails', 'customfield_get_ticket_values',
+      { ticketId: GUID }, (path: string) => path.includes('/values/')],
+    ['customfield_get_options when the field loads but its type request fails', 'customfield_get_options',
+      { fieldId: GUID }, (path: string) => path.includes('/custom-fields/types/')],
   ])('flags a 404 on %s', async (_label, name, args, fails) => {
+    // The type gets its own ID, so its request is distinguishable from the requested record's.
+    const TYPE_GUID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
     server.use(http.all(`${BASE}/*`, ({ request }) => {
       const path = new URL(request.url).pathname;
-      return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });
+      return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Item: { CustomFieldId: GUID, CustomFieldTypeId: TYPE_GUID, Name: 'Field' }, Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });
     }));
     const result = await router.callTool(name, args);
     expect(result.isError, result.content[0].text).toBe(true);

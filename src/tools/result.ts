@@ -30,17 +30,16 @@ export function textResult(body: string): ToolResult {
   return { content: [{ type: 'text', text: body }] };
 }
 
-const GUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
- * A 404 answer, classified by the request that failed: it means "no such record" only when that request's path
- * ends in a record ID (GET /custom-fields/{id}). A 404 on a collection or follow-up request (GET /parts?..., POST
- * /assets, GET /custom-fields/types) means the endpoint is unavailable, which is a failed call (Codex review).
+ * A 404 answer. It is a clean "not found" only when the tool reads one record (`RECORD_LOOKUPS`) and the request
+ * that failed is the one for that record (its path ends in the requested ID). A 404 on a collection, a filtered
+ * list or a follow-up request means the endpoint is unavailable, which is a failed call (Codex review).
  */
-export function notFoundResult(body: string, error: unknown): ToolResult {
+export function notFoundResult(body: string, error: unknown, recordId: unknown): ToolResult {
   const url = (error as { config?: { url?: unknown } } | undefined)?.config?.url;
   const last = typeof url === 'string' ? decodeURIComponent(url.split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '') : '';
-  return GUID_SEGMENT.test(last) ? textResult(body) : errorResult(body);
+  const isRecord = typeof recordId === 'string' && recordId !== '' && last.toLowerCase() === recordId.toLowerCase();
+  return isRecord ? textResult(body) : errorResult(body);
 }
 
 /** One text block as a failed MCP call (`isError: true`); the text is shown to the client unchanged. */

@@ -8,6 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
+import { RECORD_LOOKUPS } from './metadata.js';
 import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_TYPES, resolveIds } from '../api/lookups.js';
@@ -585,7 +586,7 @@ ID: ${location.LocationId}`,
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
-      return notFoundResult('Location or resource not found.', error);
+      return notFoundResult('Location or resource not found.', error, args?.[RECORD_LOOKUPS[name]]);
     }
     
     return errorResult(`Error: ${error.message}`);

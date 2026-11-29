@@ -19,6 +19,23 @@ export const WRITE_TOOLS: Record<string, { destructive: boolean }> = {
   notification_mark_all_read: { destructive: false },
 };
 
+/**
+ * Tools whose primary request reads one record by ID, and the argument holding that ID. A 404 on exactly that
+ * request is a clean "not found" answer; any other 404 is a failed call (Codex review). Pinned in router.test.ts.
+ */
+export const RECORD_LOOKUPS: Record<string, string> = {
+  customfield_get_details: 'fieldId',
+  customfield_get_type_details: 'typeId',
+  customfield_get_options: 'fieldId',
+  issues_get_type_details: 'typeId',
+  parts_get_details: 'partId',
+  parts_get_supplier_details: 'supplierId',
+  parts_check_stock: 'partId',
+  location_get_details: 'locationId',
+  location_get_room_details: 'roomId',
+  user_get_details: 'userId',
+};
+
 export const TOOL_TITLES: Record<string, string> = {
   test_connection: 'Test IncidentIQ connection',
   ticket_search: 'Search tickets',
