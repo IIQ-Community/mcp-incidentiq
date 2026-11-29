@@ -113,7 +113,7 @@ describe('loadSettings', () => {
   it.each(['IIQ_SITE_ID', 'IIQ_PRODUCT_ID_TICKETS'])('rejects %s with a control character', (name) => {
     expect(failure({ ...base, [name]: 'abc\r\ndef' })).toBe(`${name} contains characters not allowed in an HTTP header`);
     // Codex review: a value of only control characters fails too, instead of silently counting as unset.
-    for (const value of ['\n', '\r\n']) {
+    for (const value of ['\n', '\r\n', '\t', 'abc\tdef']) {
       expect(failure({ ...base, [name]: value })).toBe(`${name} contains characters not allowed in an HTTP header`);
     }
   });

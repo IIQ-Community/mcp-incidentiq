@@ -91,6 +91,12 @@ describe('paging bounds (D11)', () => {
       ok: false, message: 'Error: Invalid arguments for asset_get_by_room: pageIndex must be at least 0',
     });
     expect(validateArgs(tool('asset_get_by_room'), { roomId: GUID, pageSize: 5000 })).toMatchObject({ ok: true });
+    // Codex review: JSON 1e400 parses to Infinity; it is not a number and never reaches IIQ.
+    for (const bad of [Infinity, -Infinity, Number.NaN]) {
+      expect(validateArgs(tool('ticket_search'), { pageIndex: bad }), String(bad)).toEqual({
+        ok: false, message: 'Error: Invalid arguments for ticket_search: pageIndex must be number',
+      });
+    }
     // Fractions stay valid: handlers round them (issue #98, Codex F1).
     expect(validateArgs(tool('asset_search_by_tag'), { tagPattern: 'x', pageIndex: 1.9, pageSize: 2.8 })).toMatchObject({ ok: true });
     for (const t of tools) {

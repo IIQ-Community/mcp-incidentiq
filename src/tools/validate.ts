@@ -11,8 +11,10 @@ import type { ToolDefinition } from './result.js';
 
 type Property = Record<string, any>;
 
+// strictNumbers: a JSON literal such as 1e400 parses to Infinity, which must not count as a number (Codex review).
 const ajv = new Ajv({
-  allErrors: true, removeAdditional: 'all', coerceTypes: false, useDefaults: false, strict: false, verbose: true,
+  allErrors: true, removeAdditional: 'all', coerceTypes: false, useDefaults: false, strict: false, strictNumbers: true,
+  verbose: true,
 });
 const compiled = new WeakMap<ToolDefinition, ValidateFunction>();
 

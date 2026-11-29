@@ -266,6 +266,19 @@ describe('tool router', () => {
     expect(paths).toEqual([]);
   });
 
+  // Codex review: an overflowing JSON page index (1e400 -> Infinity) is refused with zero requests.
+  it('router refuses a non-finite pageIndex before any request', async () => {
+    const paths: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool('ticket_search', JSON.parse('{"pageIndex": 1e400}'));
+    expect(result.content[0].text).toBe('Error: Invalid arguments for ticket_search: pageIndex must be number');
+    expect(result.isError).toBe(true);
+    expect(paths).toEqual([]);
+  });
+
   // Non-GUID path values (asset tags) still pass validation; pathSegment() stops the dot-only ones.
   it.each([['asset_find_by_tag', { assetTag: '..' }], ['asset_search_by_tag', { tagPattern: '.' }]])(
     'router still refuses a dot-only %s value without a request',

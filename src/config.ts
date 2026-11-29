@@ -36,8 +36,11 @@ export class ConfigError extends Error {
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1']);
 const API_PATHS = new Set(['/api/v1.0', '/api/v1.0/']);
-/** Characters Node accepts in an HTTP header value: tab, visible ASCII, space and Latin-1. */
-const HEADER_UNSAFE = /[^\t\x20-\x7E\x80-\xFF]/;
+/**
+ * Characters allowed in a header setting: visible ASCII, space and Latin-1. Tab is valid in HTTP but is refused
+ * here, so a tab-only value cannot trim to "unset" and silently drop the header (Codex review).
+ */
+const HEADER_UNSAFE = /[^\x20-\x7E\x80-\xFF]/;
 const WHOLE_NUMBER = /^\d+$/;
 /**
  * new URL() strips or normalises whitespace, control characters and backslashes, but axios sends the raw
