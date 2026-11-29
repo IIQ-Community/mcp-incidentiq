@@ -23,8 +23,9 @@ jobs:
           # Full history, so the secret scan can walk every commit the PR or push adds.
           fetch-depth: 0
 
-      # gitleaks over every commit this PR (or push) adds, not just its final tree. `-m` adds merge-commit
-      # diffs, so a secret added while resolving a conflict is scanned too. The binary is
+      # gitleaks over every commit this PR (or push) adds, not just its final tree. A merge commit is
+      # scanned as its conflict resolution only (--diff-merges=remerge, git >= 2.36): a secret added
+      # while merging is caught, and lines inherited from a parent are not reported again. The binary is
       # checked against a pinned SHA-256, and suppressions from the checkout (.gitleaks.toml,
       # .gitleaksignore, gitleaks:allow comments) are ignored, so a change cannot exempt itself.
       - name: Secret scan
@@ -59,7 +60,7 @@ jobs:
           rm -f .gitleaks.toml .gitleaksignore
           empty_ignore="$(mktemp -d)"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --ignore-gitleaks-allow \
-            --gitleaks-ignore-path "$empty_ignore" --log-opts="-m $range" .
+            --gitleaks-ignore-path "$empty_ignore" --log-opts="--diff-merges=remerge $range" .
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
