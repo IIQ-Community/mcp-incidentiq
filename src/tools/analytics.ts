@@ -259,7 +259,11 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
           throw detail.reason;
         }
         const report = detail.value?.Item;
-        if (!report) return text(`No report found for ID ${reportId}; use analytics_list_reports for valid IDs.`);
+        if (!report) {
+          const missing = `No report found for ID ${reportId}; use analytics_list_reports for valid IDs.`;
+          // A failed elements request means the lookup was incomplete, so the answer is not clean (Codex review).
+          return elements.status === 'rejected' ? errorResult(missing) : text(missing);
+        }
         const details = `Report: ${titleOf(report)}\nKey: ${report.ReportKey || 'N/A'} | Display Order: ${report.DisplayOrder} | Sidebar Visible: ${report.IsSidebarVisible ? 'Yes' : 'No'}\nID: ${report.ReportId}`;
         const body = `${details}\n\n${renderElements(elements)}`;
         // The details are kept, but a failed elements request is still a failed call (Codex review).

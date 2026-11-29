@@ -200,6 +200,15 @@ describe('analytics_get_report (N3, N6)', () => {
     });
   });
 
+  it('flags "no report found" when the elements request also failed', async () => {
+    serve(`/analytics/reports/${R}`, {});
+    failWith(`/analytics/reports/elements/${R}`, 500);
+    expect(await handleAnalyticsTool('analytics_get_report', { reportId: R }, testClient())).toEqual({
+      content: [{ type: 'text', text: `No report found for ID ${R}; use analytics_list_reports for valid IDs.` }],
+      isError: true,
+    });
+  });
+
   it('keeps the details when only the elements request fails', async () => {
     serve(`/analytics/reports/${R}`, detail);
     failWith(`/analytics/reports/elements/${R}`, 500);

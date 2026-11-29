@@ -349,7 +349,7 @@ describe('isError', () => {
   const router = createToolRouter();
   const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
   const FAILURE_TEXT =
-    /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error|Unable to retrieve current user)|may not be available|\(IncidentIQ returned 500\)|\nElements: unavailable \(/;
+    /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error|Unable to retrieve current user)|may not be available|\(IncidentIQ returned 500\)|\nElements: unavailable \(|^No report found for ID /;
   // Schema-valid values for every required field, so each call passes validation and reaches its handler
   // (a GUID for every boolean or enum would be refused by the router and never test the handler; Codex review).
   const valueFor = (prop: { type?: string; enum?: unknown[] }): unknown => {
