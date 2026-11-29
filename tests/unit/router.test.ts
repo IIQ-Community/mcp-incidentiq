@@ -369,11 +369,17 @@ describe('isError', () => {
   // Lookups by tag or serial name one asset, and IIQ answers 404 for an asset with no spares (verified
   // 2026-11-07): a 404 there is a "none" answer, not a failed call.
   // Pinned copy of RECORD_LOOKUPS (src/tools/metadata.ts): the tools allowed a clean 404, and their ID argument.
-  const RECORD_LOOKUP_ARGS: Record<string, string> = {
-    customfield_get_details: 'fieldId', customfield_get_type_details: 'typeId', customfield_get_options: 'fieldId',
-    issues_get_type_details: 'typeId', parts_get_details: 'partId', parts_get_supplier_details: 'supplierId',
-    parts_check_stock: 'partId', location_get_details: 'locationId', location_get_room_details: 'roomId',
-    user_get_details: 'userId',
+  const RECORD_LOOKUP_ARGS: Record<string, { arg: string; path: string }> = {
+    customfield_get_details: { arg: 'fieldId', path: 'custom-fields/' },
+    customfield_get_type_details: { arg: 'typeId', path: 'custom-fields/types/' },
+    customfield_get_options: { arg: 'fieldId', path: 'custom-fields/' },
+    issues_get_type_details: { arg: 'typeId', path: 'issues/types/' },
+    parts_get_details: { arg: 'partId', path: 'parts/' },
+    parts_get_supplier_details: { arg: 'supplierId', path: 'parts/suppliers/' },
+    parts_check_stock: { arg: 'partId', path: 'parts/' },
+    location_get_details: { arg: 'locationId', path: 'locations/' },
+    location_get_room_details: { arg: 'roomId', path: 'locations/rooms/' },
+    user_get_details: { arg: 'userId', path: 'users/' },
   };
   it('pins the record lookups allowed a clean 404', () => {
     expect(RECORD_LOOKUPS).toEqual(RECORD_LOOKUP_ARGS);
@@ -402,8 +408,9 @@ describe('isError', () => {
       // Codex review: the flag is asserted directly, not derived from the text. Every failed IIQ answer is a
       // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
       // A clean 404 answer is allowed only for a pinned record lookup whose own record request failed.
-      const key = RECORD_LOOKUP_ARGS[tool.name];
-      const ownRecord = key !== undefined && lastPath.toLowerCase().endsWith(`/${String(argsFor(tool)[key] ?? '')}`.toLowerCase());
+      const lookup = RECORD_LOOKUP_ARGS[tool.name];
+      const ownRecord = lookup !== undefined
+        && lastPath.toLowerCase() === `/api/v1.0/${lookup.path}${String(argsFor(tool)[lookup.arg])}`.toLowerCase();
       const namesRecord = ownRecord || NONE_ON_404.has(tool.name);
       const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
       if (result.isError === true) failures++;
@@ -418,6 +425,8 @@ describe('isError', () => {
   });
 
   // Codex review: a 404 is classified by the request that failed, not by the arguments.
+  // The field's type has its own ID, except in the case where both share one.
+  const TYPE_GUID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
   it.each([
     ['parts_search with a supplier filter (GET /parts)', 'parts_search', { supplierId: GUID }, () => true],
     ['location_get_assets (POST /assets)', 'location_get_assets', { locationId: GUID }, () => true],
@@ -427,9 +436,9 @@ describe('isError', () => {
       { ticketId: GUID }, (path: string) => path.includes('/values/')],
     ['customfield_get_options when the field loads but its type request fails', 'customfield_get_options',
       { fieldId: GUID }, (path: string) => path.includes('/custom-fields/types/')],
+    ['customfield_get_options when the field and its type share one ID', 'customfield_get_options',
+      { fieldId: TYPE_GUID }, (path: string) => path.includes('/custom-fields/types/')],
   ])('flags a 404 on %s', async (_label, name, args, fails) => {
-    // The type gets its own ID, so its request is distinguishable from the requested record's.
-    const TYPE_GUID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
     server.use(http.all(`${BASE}/*`, ({ request }) => {
       const path = new URL(request.url).pathname;
       return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Item: { CustomFieldId: GUID, CustomFieldTypeId: TYPE_GUID, Name: 'Field' }, Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });

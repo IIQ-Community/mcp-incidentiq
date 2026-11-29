@@ -438,6 +438,17 @@ describe('ticket_search facet filtering', () => {
     expect(getTicketCalled).toBe(false);
   });
 
+  // Codex review: validation accepts an uppercase GUID, so the status filter compares case-insensitively.
+  it('matches an uppercase status ID against the lowercase ID IIQ returns', async () => {
+    const status = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    server.use(http.post(`${BASE}/tickets`, () => HttpResponse.json({
+      Items: [mkTicket('1', status, 'a'), mkTicket('2', 'other', 'a')], ItemCount: 2, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 2 },
+    })));
+    const text = (await handleTicketTool('ticket_search', { statusIds: [status.toUpperCase()] }, testClient())).content[0].text as string;
+    expect(text).toMatch(/^Found 1 tickets \(showing 1\)/);
+    expect(text).toContain('#1001');
+  });
+
   // Codex review: fractional paging rounds down once (issue #98), so both branches name the same page.
   it.each([[{}], [{ statusIds: ['s1'] }]])('rounds fractional paging the same way with %j', async (filter) => {
     const params: string[] = [];

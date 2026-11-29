@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { RECORD_LOOKUPS } from './metadata.js';
+import { recordPath } from './metadata.js';
 import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { IIQ_LIST_BODY, formatListPage, iiqListAll, matchesText } from '../api/paging.js';
@@ -661,7 +661,7 @@ Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription
       if (name.includes('student')) {
         return errorResult('This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.');
       }
-      return notFoundResult('Custom field or resource not found.', error, args?.[RECORD_LOOKUPS[name]]);
+      return notFoundResult('Custom field or resource not found.', error, recordPath(name, args));
     }
     
     return errorResult(`Error: ${error.message}`);

@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { RECORD_LOOKUPS } from './metadata.js';
+import { recordPath } from './metadata.js';
 import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ROLES, resolveIds } from '../api/lookups.js';
@@ -761,7 +761,7 @@ ${userList}`,
         };
       }
       if (name.includes('get_details') || name.includes('by_location')) {
-        return notFoundResult('User or resource not found.', error, args?.[RECORD_LOOKUPS[name]]);
+        return notFoundResult('User or resource not found.', error, recordPath(name, args));
       }
     }
     

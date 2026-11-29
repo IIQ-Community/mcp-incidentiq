@@ -20,21 +20,30 @@ export const WRITE_TOOLS: Record<string, { destructive: boolean }> = {
 };
 
 /**
- * Tools whose primary request reads one record by ID, and the argument holding that ID. A 404 on exactly that
- * request is a clean "not found" answer; any other 404 is a failed call (Codex review). Pinned in router.test.ts.
+ * Tools whose primary request reads one record by ID: the argument holding that ID and the request path before it
+ * (no leading slash, so it is not mistaken for a request path).
+ * A 404 on exactly that request path is a clean "not found" answer; any other 404 is a failed call (Codex review).
+ * Pinned in router.test.ts.
  */
-export const RECORD_LOOKUPS: Record<string, string> = {
-  customfield_get_details: 'fieldId',
-  customfield_get_type_details: 'typeId',
-  customfield_get_options: 'fieldId',
-  issues_get_type_details: 'typeId',
-  parts_get_details: 'partId',
-  parts_get_supplier_details: 'supplierId',
-  parts_check_stock: 'partId',
-  location_get_details: 'locationId',
-  location_get_room_details: 'roomId',
-  user_get_details: 'userId',
+export const RECORD_LOOKUPS: Record<string, { arg: string; path: string }> = {
+  customfield_get_details: { arg: 'fieldId', path: 'custom-fields/' },
+  customfield_get_type_details: { arg: 'typeId', path: 'custom-fields/types/' },
+  customfield_get_options: { arg: 'fieldId', path: 'custom-fields/' },
+  issues_get_type_details: { arg: 'typeId', path: 'issues/types/' },
+  parts_get_details: { arg: 'partId', path: 'parts/' },
+  parts_get_supplier_details: { arg: 'supplierId', path: 'parts/suppliers/' },
+  parts_check_stock: { arg: 'partId', path: 'parts/' },
+  location_get_details: { arg: 'locationId', path: 'locations/' },
+  location_get_room_details: { arg: 'roomId', path: 'locations/rooms/' },
+  user_get_details: { arg: 'userId', path: 'users/' },
 };
+
+/** The exact path of a record lookup's own request (`/custom-fields/<id>`), or undefined for any other tool. */
+export function recordPath(name: string, args: unknown): string | undefined {
+  const lookup = RECORD_LOOKUPS[name];
+  const id = lookup && typeof args === 'object' && args !== null ? (args as Record<string, unknown>)[lookup.arg] : undefined;
+  return typeof id === 'string' && id !== '' ? `/${lookup.path}${encodeURIComponent(id)}` : undefined;
+}
 
 export const TOOL_TITLES: Record<string, string> = {
   test_connection: 'Test IncidentIQ connection',

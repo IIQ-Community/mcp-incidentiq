@@ -25,9 +25,11 @@ export function buildTicketFilters(input: TicketFilterInput): IIQFilter[] {
 
 /** Keeps only tickets whose WorkflowStep.StatusId is in wantedStatusIds. List items carry the status id on WorkflowStep (it matches `TicketStatusTypeId` from GET /tickets/statuses); the server-side status facet returns nothing, so status is filtered here. */
 export function filterByStatusId(items: Ticket[], wantedStatusIds: Set<string>): Ticket[] {
+  // GUIDs compare case-insensitively: validation accepts an uppercase status ID (Codex review).
+  const wanted = new Set([...wantedStatusIds].map((id) => id.toLowerCase()));
   return items.filter((ticket) => {
     const statusId = ticket.WorkflowStep?.StatusId;
-    return statusId !== undefined && wantedStatusIds.has(statusId);
+    return typeof statusId === 'string' && wanted.has(statusId.toLowerCase());
   });
 }
 

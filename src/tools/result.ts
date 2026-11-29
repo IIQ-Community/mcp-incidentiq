@@ -31,15 +31,14 @@ export function textResult(body: string): ToolResult {
 }
 
 /**
- * A 404 answer. It is a clean "not found" only when the tool reads one record (`RECORD_LOOKUPS`) and the request
- * that failed is the one for that record (its path ends in the requested ID). A 404 on a collection, a filtered
- * list or a follow-up request means the endpoint is unavailable, which is a failed call (Codex review).
+ * A 404 answer. It is a clean "not found" only when the request that failed is exactly the tool's own record
+ * request (`recordPath()`); a 404 on a collection, a filtered list or a follow-up request (even one whose path ends
+ * in the same ID) means the endpoint is unavailable, which is a failed call (Codex review).
  */
-export function notFoundResult(body: string, error: unknown, recordId: unknown): ToolResult {
+export function notFoundResult(body: string, error: unknown, ownRecordPath: string | undefined): ToolResult {
   const url = (error as { config?: { url?: unknown } } | undefined)?.config?.url;
-  const last = typeof url === 'string' ? decodeURIComponent(url.split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '') : '';
-  const isRecord = typeof recordId === 'string' && recordId !== '' && last.toLowerCase() === recordId.toLowerCase();
-  return isRecord ? textResult(body) : errorResult(body);
+  const failed = typeof url === 'string' ? url.split('?')[0].replace(/\/+$/, '').toLowerCase() : '';
+  return ownRecordPath !== undefined && failed === ownRecordPath.toLowerCase() ? textResult(body) : errorResult(body);
 }
 
 /** One text block as a failed MCP call (`isError: true`); the text is shown to the client unchanged. */
