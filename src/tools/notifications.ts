@@ -115,7 +115,7 @@ export const notificationTools: ToolDefinition[] = [
   }
 ];
 
-const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${String(id)}` : undefined);
 const daySuffix = (value: unknown): string => {
   const day = displayDay(value);
   return day ? ` — ${day}` : '';

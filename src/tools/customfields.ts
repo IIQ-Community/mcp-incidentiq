@@ -93,6 +93,7 @@ async function entityValues(client: IncidentIQClient, entity: 'ticket' | 'asset'
   const { items: types } = await listFieldTypes(client);
   const typeNames = new Map(types.map((type) => [type.CustomFieldTypeId?.toLowerCase(), type.Name]));
   const valueList = values.map((value) =>
+    // oxlint-disable-next-line typescript/no-base-to-string, typescript/restrict-template-expressions -- IIQ custom field values are scalars; the template prints them as today
     `• ${typeNames.get(value.CustomFieldTypeId?.toLowerCase()) ?? value.CustomFieldTypeId}: ${isEmptyValue(value.Value) ? '(empty)' : value.Value}`
   ).join('\n');
   return { content: [{ type: 'text', text: `${label} Custom Field Values:\n\n${valueList}` }] };

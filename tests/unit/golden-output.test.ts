@@ -232,7 +232,7 @@ const server = setupServer(
 server.events.on('request:start', ({ request }) => {
   const url = new URL(request.url);
   const query = [...url.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b));
-  requests.push(`${request.method} ${url.pathname}${query.length ? `?${new URLSearchParams(query)}` : ''}`);
+  requests.push(`${request.method} ${url.pathname}${query.length ? `?${new URLSearchParams(query).toString()}` : ''}`);
 });
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));

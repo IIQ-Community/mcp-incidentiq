@@ -23,12 +23,12 @@ const compiled = new WeakMap<ToolDefinition, ValidateFunction>();
  * which also take an entity name (Ticket, Asset, User).
  */
 function isGuidString(key: string, prop: Property): boolean {
-  return prop.type === 'string' && key !== 'entityType' && (/GUID/i.test(prop.description ?? '') || /Id$/.test(key));
+  return prop.type === 'string' && key !== 'entityType' && (/GUID/i.test(prop.description ?? '') || key.endsWith('Id'));
 }
 
 /** D4: array items of a property named `*Ids`. */
 function isGuidArray(key: string, prop: Property): boolean {
-  return prop.type === 'array' && /Ids$/.test(key) && prop.items?.type === 'string';
+  return prop.type === 'array' && key.endsWith('Ids') && prop.items?.type === 'string';
 }
 
 /** D11: the documented page-size maximum, read from the description ("max: 100"). */

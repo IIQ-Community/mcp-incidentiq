@@ -46,6 +46,7 @@ const WHOLE_NUMBER = /^\d+$/;
  * new URL() strips or normalises whitespace, control characters and backslashes, but axios sends the raw
  * string, so a value like "https://x/api/v1.0 " would be checked as one URL and requested as another.
  */
+// oxlint-disable-next-line eslint/no-control-regex -- base-URL safety: rejects control characters axios would send raw
 const URL_UNSAFE = /[\s\x00-\x1F\x7F\\]/;
 /** new URL() also repairs "https:host" and "https:/host", which axios rejects (ERR_INVALID_URL) (Codex review). */
 const URL_AUTHORITY = /^https?:\/\/[^/]/i;

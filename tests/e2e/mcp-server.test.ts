@@ -5,7 +5,7 @@ import fs from 'fs';
 // Skip E2E tests for now due to ES module issues with MCP SDK
 // These tests require special configuration to run properly
 describe.skip('MCP Server E2E Tests', () => {
-  let client: any; // MCPTestClient - disabled due to ES module issues
+  const client: any = undefined; // MCPTestClient - disabled due to ES module issues
   const distPath = path.join(process.cwd(), 'dist', 'index.js');
 
   beforeAll(async () => {

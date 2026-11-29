@@ -143,14 +143,14 @@ export const handlers = [
     }
     return HttpResponse.json({
       Success: true,
-      Data: { ...ticket, ...(body || {}) },
+      Data: { ...ticket, ...body },
     });
   }),
 
   http.put('https://test.incidentiq.com/api/v1.0/tickets/:ticketId/close', ({ params }) => {
     return HttpResponse.json({
       Success: true,
-      Message: `Ticket ${params.ticketId} closed successfully`,
+      Message: `Ticket ${String(params.ticketId)} closed successfully`,
     });
   }),
 
@@ -654,6 +654,6 @@ const additionalHandlers = [
 export const server = setupServer(...handlers, ...additionalHandlers);
 
 // Helper to reset and add new handlers for specific tests
-export function addTestHandler(handler: any) {
+export function addTestHandler(handler: any): void {
   server.use(handler);
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { handleTicketTool, ticketTools } from '../../../src/tools/tickets';
 import { testClient } from '../../helpers/client';
 import { server } from '../../mocks/server';

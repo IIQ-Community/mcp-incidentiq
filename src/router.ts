@@ -51,8 +51,15 @@ function wrapped(handle: ToolHandler): ToolHandler {
   };
 }
 
+/** The MCP-facing surface of the router: the advertised tools and one entry point for calls. */
+export interface ToolRouter {
+  listTools(): ToolDefinition[];
+  routeFor(name: string): string | undefined;
+  callTool(name: string, args: any): Promise<ToolResult>;
+}
+
 /** Builds the tool list and the name -> handler dispatch for the MCP server. */
-export function createToolRouter(client: IncidentIQClient = new IncidentIQClient()) {
+export function createToolRouter(client: IncidentIQClient = new IncidentIQClient()): ToolRouter {
   // Each prefix must match the tool names its module advertises (e.g. `parts_*`, `issues_*`).
   const routes: Route[] = [
     { prefix: 'ticket_', tools: ticketTools, handle: wrapped((n, a) => handleTicketTool(n, a, client)) },

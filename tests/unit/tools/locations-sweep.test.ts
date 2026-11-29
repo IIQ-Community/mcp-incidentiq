@@ -16,7 +16,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object) => (await withClient(handleLocationTool)(name, args)).content[0].text;
 const toolNames = () => locationTools.map((t) => t.name);
 const propsOf = (name: string) => locationTools.find((t) => t.name === name)!.inputSchema.properties as Record<string, unknown>;

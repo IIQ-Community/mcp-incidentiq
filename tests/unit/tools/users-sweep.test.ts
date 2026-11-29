@@ -14,7 +14,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object) => (await withClient(handleUserTool)(name, args)).content[0].text;
 const schemaOf = (name: string) => userTools.find((t) => t.name === name)?.inputSchema as
   { properties: Record<string, any>; required: string[] } | undefined;

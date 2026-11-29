@@ -57,7 +57,7 @@ describe('tool router', () => {
     const unhandled: string[] = [];
     for (const tool of router.listTools()) {
       const required = (tool.inputSchema.required as string[] | undefined) ?? [];
-      const args = Object.fromEntries(required.map((key) => [key, '0f8fad5b-d9cb-469f-a165-70867728950e']));
+      const args = Object.fromEntries(required.map((key) => [key, TICKET]));
       const text = (await router.callTool(tool.name, args)).content[0]?.text ?? '';
       if (/unknown\b.*\btool/i.test(text)) unhandled.push(tool.name);
     }

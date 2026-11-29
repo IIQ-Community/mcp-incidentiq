@@ -15,7 +15,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object) => (await withClient(handleUserTool)(name, args)).content[0].text;
 
 /** Synthetic district: [role, grade, locationId] per user; the mock counts matches for the filters. */

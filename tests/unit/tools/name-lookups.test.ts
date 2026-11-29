@@ -18,7 +18,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const userText = async (name: string, args: object) => (await withClient(handleUserTool)(name, args)).content[0].text;
 const assetText = async (name: string, args: object) => (await withClient(handleAssetTool)(name, args)).content[0].text;
 

@@ -77,8 +77,16 @@ export function withTruncationNote(truncated: boolean, result: ToolResult): Tool
   return result;
 }
 
+/** One page in the IIQ paginated response shape; `Truncated` is set only when the source list was cut short. */
+export interface IIQPage<T> {
+  Items: T[];
+  ItemCount: number;
+  Paging: { PageIndex: number; PageSize: number; PageCount: number; TotalRows: number };
+  Truncated?: true;
+}
+
 /** Slices a client-side-filtered list into the IIQ paginated response shape. */
-export function iiqPage<T>(rows: T[], pageIndex = 0, pageSize = 20, truncated = false) {
+export function iiqPage<T>(rows: T[], pageIndex = 0, pageSize = 20, truncated = false): IIQPage<T> {
   const items = rows.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize);
   return {
     Items: items,
@@ -136,7 +144,7 @@ export function matchesText(term: string | undefined, ...fields: Array<string | 
 
 /** Maps `items` through `fn` with at most `limit` calls in flight, keeping input order. */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
+  const results: R[] = Array.from({ length: items.length });
   let next = 0;
   const worker = async () => {
     while (next < items.length) {

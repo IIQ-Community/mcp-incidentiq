@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { handleLocationTool, locationTools } from '../../../src/tools/locations';
 import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';

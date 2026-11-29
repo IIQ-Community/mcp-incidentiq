@@ -17,7 +17,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const assetText = async (args: object) => (await withClient(handleAssetTool)('asset_search_advanced', args)).content[0].text;
 const userText = async (args: object) => (await withClient(handleUserTool)('user_search_advanced', args)).content[0].text;
 const bullets = (text: string) => text.split('\n').filter((line) => line.startsWith('• '));

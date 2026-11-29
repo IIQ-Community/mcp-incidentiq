@@ -109,7 +109,7 @@ export const teamTools: ToolDefinition[] = [
 ];
 
 const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
-const idLine = (id: unknown, indent = ''): string | undefined => (isPresent(id) ? `${indent}ID: ${id}` : undefined);
+const idLine = (id: unknown, indent = ''): string | undefined => (isPresent(id) ? `${indent}ID: ${String(id)}` : undefined);
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const members = (n: number) => `${n} member${n === 1 ? '' : 's'}`;
 

@@ -4,15 +4,15 @@
 export class Client {
   constructor(public info: any, public options: any) {}
   
-  async connect(transport: any) {
+  async connect(_transport: any): Promise<void> {
     return Promise.resolve();
   }
   
-  async close() {
+  async close(): Promise<void> {
     return Promise.resolve();
   }
   
-  async request(method: any, params: any) {
+  async request(method: any, _params: any): Promise<unknown> {
     // Mock response based on method
     if (method.method === 'tools/list') {
       return {

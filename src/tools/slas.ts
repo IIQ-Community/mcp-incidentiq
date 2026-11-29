@@ -54,7 +54,7 @@ interface SlaMetric { MetricId?: string; Name?: string; Value?: number; Unit?: s
 interface SlaMetricType { MetricTypeId?: string; Name?: string }
 
 const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
-const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${String(id)}` : undefined);
 
 /** `Title (n):` then the rows, or `emptyText` when there are none. */
 function listText<T>(rows: T[], title: string, emptyText: string, render: (row: T) => string): ToolResult {

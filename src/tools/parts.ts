@@ -45,6 +45,7 @@ async function getItem<T>(client: IncidentIQClient, url: string): Promise<T> {
  */
 function dayBound(name: string, value: unknown): { day?: string; error?: string } {
   if (value === undefined || value === null || value === '') return {};
+  // oxlint-disable-next-line typescript/no-base-to-string -- a bad non-string value fails the YYYY-MM-DD check below with today's message
   const text = String(value);
   // getTime() is NaN for an out-of-range month/day, where toISOString() would throw.
   const parsed = new Date(`${text}T00:00:00Z`);

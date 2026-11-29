@@ -15,7 +15,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object = {}) => (await withClient(handleIssuesTool)(name, args)).content[0].text;
 const bullets = (text: string) => text.split('\n').filter((line) => line.trimStart().startsWith('• '));
 const schemaOf = (name: string) => issuesTools.find((t) => t.name === name)?.inputSchema.properties as Record<string, unknown>;
