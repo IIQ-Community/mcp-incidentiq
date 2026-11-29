@@ -3,6 +3,7 @@ import { iiqListAll, iiqPagingParams, matchesText } from './paging.js';
 import { apiKeyUserId } from './token.js';
 import { pathSegment } from './path.js';
 import { assertNoProductWidening, assertNotServicesPath } from './request-guard.js';
+import { loadSettings, type Settings } from '../config.js';
 import {
   IIQApiResponse,
   IIQItemResponse,
@@ -32,37 +33,32 @@ export class IncidentIQClient {
   private client: AxiosInstance;
   private readonly ownerId: string | undefined;
 
-  constructor(
-    baseURL: string = process.env.IIQ_API_BASE_URL || 'https://demo.iiqstaging.com/api/v1.0',
-    apiKey: string = process.env.IIQ_API_KEY || ''
-  ) {
-    if (!apiKey) {
-      throw new Error('IncidentIQ API key is required. Please configure your district\'s API key.');
-    }
-    this.ownerId = apiKeyUserId(apiKey);
+  /** The validated settings this client was built from (see src/config.ts). */
+  readonly settings: Settings;
 
-    // Build headers with Site ID and Product ID if available
+  /** `baseURL`/`apiKey` override IIQ_API_BASE_URL/IIQ_API_KEY; both are validated like the environment. */
+  constructor(baseURL?: string, apiKey?: string) {
+    this.settings = loadSettings({ baseUrl: baseURL, apiKey });
+    this.ownerId = apiKeyUserId(this.settings.apiKey);
+
     const headers: Record<string, string> = {
-      'Authorization': `Bearer ${apiKey}`,
+      'Authorization': `Bearer ${this.settings.apiKey}`,
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
-    
-    // Add Site ID header if configured
-    if (process.env.IIQ_SITE_ID) {
-      headers['SiteId'] = process.env.IIQ_SITE_ID;
+    if (this.settings.siteId) {
+      headers['SiteId'] = this.settings.siteId;
     }
-    
     // Optional ProductId header. Verified 2026-11-24: it does not change search scope. Scope comes from the
     // body (omit FilterByProduct = the key's product; or FilterByProduct: true + ProductId), never this header.
-    if (process.env.IIQ_PRODUCT_ID_TICKETS) {
-      headers['ProductId'] = process.env.IIQ_PRODUCT_ID_TICKETS;
+    if (this.settings.productIdTickets) {
+      headers['ProductId'] = this.settings.productIdTickets;
     }
 
     this.client = axios.create({
-      baseURL,
+      baseURL: this.settings.baseUrl,
       headers,
-      timeout: parseInt(process.env.IIQ_API_TIMEOUT || '30000'),
+      timeout: this.settings.timeoutMs,
     });
 
     // Add request interceptor for logging
@@ -78,7 +74,7 @@ export class IncidentIQClient {
           assertNotServicesPath(String(options.href ?? `${options.protocol}//${options.hostname}${options.path}`));
           callerBeforeRedirect?.(options, responseDetails, requestDetails);
         };
-        if (process.env.DEBUG_API) {
+        if (this.settings.debugApi) {
           console.log(`[IIQ API] ${config.method?.toUpperCase()} ${config.url}`);
         }
         return config;

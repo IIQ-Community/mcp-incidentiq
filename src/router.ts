@@ -73,7 +73,7 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
       const result = await client.testConnection();
       return text(
         result.connected
-          ? `✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${process.env.IIQ_API_BASE_URL}`
+          ? `✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`
           : `❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`
       );
     } catch (error: any) {

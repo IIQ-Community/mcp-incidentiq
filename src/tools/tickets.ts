@@ -30,7 +30,6 @@ import {
   filterByStatusId,
   formatTicketStatus,
   isValidEmail,
-  resolveMaxPages,
 } from './ticket-search.js';
 
 
@@ -384,7 +383,7 @@ export async function handleTicketTool(name: string, args: any, client: Incident
           // The server status facet returns nothing, so filter client-side by WorkflowStep.StatusId over a
           // bounded sequential page scan (no per-ticket detail fetch, no unbounded concurrency).
           const wantedStatusIds = new Set(statusFilter);
-          const maxPages = resolveMaxPages(process.env.IIQ_TICKET_FILTER_MAX_PAGES);
+          const maxPages = client.settings.ticketFilterMaxPages;
           const scanPageSize = 100;
 
           const firstPage = await client.request<PaginatedResponse<Ticket>>({

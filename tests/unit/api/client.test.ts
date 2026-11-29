@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
 import { IncidentIQClient } from '../../../src/api/client';
+import { ConfigError } from '../../../src/config';
 import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';
 
@@ -26,7 +27,7 @@ describe('IncidentIQClient', () => {
 
     it('should handle connection failure gracefully', async () => {
       // Create a client with invalid URL to trigger error
-      const badClient = new IncidentIQClient('https://invalid.url/api', 'test-key');
+      const badClient = new IncidentIQClient('https://invalid.url/api/v1.0', 'test-key');
       const result = await badClient.testConnection();
       
       expect(result.connected).toBe(false);
@@ -477,12 +478,13 @@ describe('IncidentIQClient', () => {
         const client1 = new IncidentIQClient();
         expect(client1).toBeDefined();
 
-        const client2 = new IncidentIQClient('https://test.com');
-        expect(client2).toBeDefined();
+        const client2 = new IncidentIQClient('https://test.com/api/v1.0');
+        expect(client2.settings.baseUrl).toBe('https://test.com/api/v1.0');
+        expect(() => new IncidentIQClient('https://test.com')).toThrow(ConfigError);
       });
 
       it('should handle configuration options', () => {
-        const client = new IncidentIQClient('https://test.com', 'key');
+        const client = new IncidentIQClient('https://test.com/api/v1.0', 'key');
         expect(client).toBeDefined();
       });
     });

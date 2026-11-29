@@ -37,13 +37,3 @@ export function formatTicketStatus(ticket: Ticket): string {
   if (step?.StepName && step.StatusName && step.StepName !== step.StatusName) return `${step.StepName} (${step.StatusName})`;
   return step?.StepName ?? step?.StatusName ?? ticket.StatusName ?? 'Unknown';
 }
-
-const DEFAULT_MAX_PAGES = 5;
-const MAX_MAX_PAGES = 50;
-
-/** Parses and clamps the status-scan page cap to [1, 50], defaulting to 5 on missing/invalid input. */
-export function resolveMaxPages(raw: string | undefined): number {
-  const parsed = Number.parseInt(raw ?? '', 10);
-  if (Number.isNaN(parsed) || parsed < 1) return DEFAULT_MAX_PAGES;
-  return Math.min(parsed, MAX_MAX_PAGES);
-}
