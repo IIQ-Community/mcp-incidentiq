@@ -410,8 +410,10 @@ mcp-incidentiq/
 - `npm run dev` - Start development server with hot reload
 - `npm run build` - Build TypeScript to JavaScript
 - `npm run start` - Run production server
-- `npm run inspect` - Run the server from source with `tsx` (no build step)
-- `npm run type-check` - Type check without building
+- `npm run inspect` - Open the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) web UI on the server (from source with `tsx`). In WSL2, set `MCP_INSPECTOR_SECRET_STORE=memory` first: with no OS keychain the Inspector otherwise saves secrets unencrypted to a file
+- `npm run type-check` - Type check `src` and the tests without building
+- `npm run lint` - Lint `src` and `tests` with oxlint, including type-aware rules
+- `npm run format` / `npm run format:check` - Format, or check the formatting of, the TypeScript with Prettier
 - `npm run clean` - Clean build directory
 - `npm run test` / `npm run test:unit` - Run the unit test suite
 - `npm run test:watch` - Run tests in watch mode
@@ -452,7 +454,7 @@ We welcome contributions from the K-12 IT community! Please see our [Contributin
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feat/amazing-feature`)
-3. Commit using [Conventional Commits](https://www.conventionalcommits.org/) — e.g. `git commit -m 'feat: add amazing feature'`. A commitlint `commit-msg` hook (enforced via the pre-commit framework) rejects non-conforming messages locally; see [CONTRIBUTING.md](CONTRIBUTING.md#enforcement).
+3. Commit using [Conventional Commits](https://www.conventionalcommits.org/) — e.g. `git commit -m 'feat: add amazing feature'`. pre-commit hooks scan staged changes for secrets (gitleaks), lint and format-check them, and a commitlint `commit-msg` hook rejects non-conforming messages; see [CONTRIBUTING.md](CONTRIBUTING.md#enforcement).
 4. Push to the branch (`git push origin feat/amazing-feature`)
 5. Open a Pull Request
 

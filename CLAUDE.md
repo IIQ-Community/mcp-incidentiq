@@ -23,7 +23,7 @@ This project creates a functional MCP (Model Context Protocol) server for Incide
 - **Unit Tests**: Comprehensive unit tests for API client and tool handlers
 - **E2E Tests**: MCP test client for end-to-end testing (currently disabled due to ES module issues)
 - **Mock Service Worker**: Realistic API mocking with K-12 specific test data
-- **Test Coverage**: 725 unit tests (Vitest, v8 coverage; gates lines ≥ 57 %, functions ≥ 70 %)
+- **Test Coverage**: 975 unit tests (Vitest, v8 coverage over all of `src`; gates statements ≥ 95 %, branches ≥ 87 %, functions ≥ 95 %, lines ≥ 95 %)
 - **K-12 Test Data**: Authentic educational scenarios with Chromebooks, student accounts, and classroom support
 - **Package Manager**: npm (`package-lock.json`); Node ≥ 22 (CI and release run Node 24)
 
@@ -173,7 +173,10 @@ npm run dev
 - `npm run dev` - Start development server with hot reload
 - `npm run build` - Build TypeScript to JavaScript
 - `npm run start` - Run production server
-- `npm run type-check` - Type check without building
+- `npm run type-check` - Type check `src` and the tests without building
+- `npm run lint` - Lint `src` and `tests` with oxlint, including type-aware rules
+- `npm run format` / `npm run format:check` - Format, or check the formatting of, the TypeScript with Prettier
+- `npm run inspect` - Open the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) web UI on the server (from source with `tsx`). In WSL2, set `MCP_INSPECTOR_SECRET_STORE=memory` first: with no OS keychain the Inspector otherwise saves secrets unencrypted to a file
 - `npm run clean` - Clean build directory
 - `npm test` - Run all tests
 - `npm run test:unit` - Run unit tests only

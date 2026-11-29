@@ -49,8 +49,11 @@ npm run dev
 
 - `npm run dev` - Start development server with hot reload
 - `npm run build` - Build TypeScript to JavaScript
-- `npm run type-check` - Type check without building
-- `npm run test` - Run tests (when implemented)
+- `npm run type-check` - Type check `src` and the tests without building
+- `npm run lint` - Lint `src` and `tests` with oxlint, including type-aware rules
+- `npm run format` / `npm run format:check` - Format, or check the formatting of, the TypeScript with Prettier
+- `npm run test` - Run the unit tests
+- `npm run inspect` - Open the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) web UI on the server (from source with `tsx`). In WSL2, set `MCP_INSPECTOR_SECRET_STORE=memory` first: with no OS keychain the Inspector otherwise saves secrets unencrypted to a file
 - `npm run clean` - Clean build directory
 
 ## How to Contribute
@@ -167,13 +170,23 @@ Closes #45
 
 #### Enforcement
 
-Conventional Commits are **enforced** by a [commitlint](https://commitlint.js.org/) `commit-msg`
-hook wired through the [pre-commit](https://pre-commit.com/) framework (not husky). The devcontainer
-image provides the `pre-commit` tool (apt); install the hook once per clone, inside or outside the devcontainer:
+Commit checks run through the [pre-commit](https://pre-commit.com/) framework (not husky), with four hooks:
+
+- **gitleaks** scans the staged changes for secrets.
+- **oxlint** lints staged TypeScript, with type-aware rules.
+- **prettier --check** rejects unformatted TypeScript.
+- **commitlint** (`commit-msg`) enforces [Conventional Commits](https://commitlint.js.org/).
+
+Set them up once per clone (WSL2, Linux or macOS):
 
 ```bash
-pre-commit install --hook-type commit-msg
+uv tool install pre-commit   # or your distro's pre-commit package
+npm ci                       # the lint hooks run from node_modules/.bin
+pre-commit install           # installs the pre-commit and commit-msg hooks
 ```
+
+CI runs the same secret scan (over every commit in the PR), lint and format checks, so a skipped
+hook still fails the PR.
 
 A commit whose message is not a valid Conventional Commit is rejected locally. Because `main` is
 **merge-commit-only**, every commit lands on `main`, so every commit must conform.
