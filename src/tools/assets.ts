@@ -116,9 +116,17 @@ async function pagedAssetList(
     params: iiqPagingParams(index, pageSize),
   });
   const response = await readPage(pageIndex);
+  let total: number;
+  try {
+    total = await iiqServerTotal(response, pageIndex, readPage);
+  } catch (error: any) {
+    // The page-zero re-read shares the search URL, so the outer 404 handling would read its failure as
+    // "none found"; a failed total lookup is a failed call (Codex review).
+    return errorResult(`Error: ${error.message}`);
+  }
   return formatListPage({
     rows: response?.Items ?? [],
-    total: await iiqServerTotal(response, pageIndex, readPage),
+    total,
     pageIndex,
     pageSize,
     noun,

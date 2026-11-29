@@ -468,6 +468,24 @@ describe('isError', () => {
     expect(result.isError).toBe(true);
   });
 
+  // Codex review: the page-zero total re-read shares the search URL, so its 404 must not read as "none found".
+  it.each([
+    ['asset_search_by_tag', 'tagPattern', 'assettag/search'],
+    ['asset_search_by_serial', 'serialPattern', 'serial/search'],
+  ])('flags %s when the page-zero total lookup fails', async (toolName, arg, path) => {
+    const pages: string[] = [];
+    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+      const page = new URL(request.url).searchParams.get('$p') ?? '';
+      pages.push(page);
+      return page === '0'
+        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+        : HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 2 });
+    expect(pages).toEqual(['2', '0']);
+    expect(result.isError).toBe(true);
+  });
+
   it('keeps a 404 on a one-record request a clean "not found" answer', async () => {
     server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })));
     const result = await router.callTool('customfield_get_details', { fieldId: GUID });
