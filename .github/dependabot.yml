@@ -7,6 +7,10 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore"
+    # Wait a week before proposing a new release, so a compromised or broken version is usually
+    # caught upstream first. Security updates are not delayed by cooldown.
+    cooldown:
+      default-days: 7
     # Group minor + patch bumps into two PRs (dev / prod) to cut review toil.
     # Major bumps are excluded from groups, so each lands as its own PR for manual review.
     groups:
@@ -27,9 +31,27 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore"
+    cooldown:
+      default-days: 7
     # All GitHub Actions bumps share one PR; Actions majors are low-risk and CI proves them,
-    # so a single grouped PR is fine to review at once.
+    # so a single grouped PR is fine to review at once. Actions are pinned by SHA with a
+    # version comment, which Dependabot updates together.
     groups:
       github-actions:
+        patterns:
+          - "*"
+  # Hash-locked Python tools (zensical for docs.yml, zizmor for ci.yml). Each *.txt is compiled
+  # from its *.in by pip-compile, which Dependabot re-runs so the --hash lines stay valid.
+  - package-ecosystem: "pip"
+    directory: "/.github/requirements"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+    cooldown:
+      default-days: 7
+    groups:
+      python-tools:
         patterns:
           - "*"

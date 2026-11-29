@@ -2,26 +2,34 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main]
 
 # Least-privilege GITHUB_TOKEN: CI only needs to read the repo (checkout, build,
 # test). Codecov (continue-on-error) and upload-artifact need no extra scopes.
 permissions:
   contents: read
 
+# A newer push to the same PR cancels the older run; runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # Single Node job. Its check context is "ci" - the main-branch ruleset's
-  # required_status_checks references exactly this (see scripts/setup-github-governance.sh).
+  # The main check. Its context is "ci" - the main-branch ruleset's required_status_checks
+  # references exactly this (see scripts/setup-github-governance.sh).
   # Do NOT rename this job: a different check name makes main unmergeable.
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history, so the secret scan can walk every commit the PR or push adds.
           fetch-depth: 0
+          # The scan only reads local history; no later step pushes, so keep no token in .git/config.
+          persist-credentials: false
 
       # gitleaks over every commit this PR (or push) adds, not just its final tree. A merge commit is
       # scanned as its conflict resolution only (--diff-merges=remerge, git >= 2.36): a secret added
@@ -67,8 +75,29 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --ignore-gitleaks-allow \
             --gitleaks-ignore-path "$empty_ignore" --log-opts="--diff-merges=remerge $range" .
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # zizmor audits every workflow and dependabot.yml (pinned actions, credentials, permissions,
+      # cooldowns). It installs only from the hash-locked .github/requirements/zizmor.txt and runs with
+      # --no-config, so a zizmor.yml in the checkout cannot turn audits off; inline `zizmor: ignore`
+      # comments are refused before it runs. See CONTRIBUTING > Repository Governance for what this
+      # cannot stop while SOLO_MODE needs no approvals.
+      - name: Workflow lint (zizmor)
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes -r .github/requirements/zizmor.txt
+          if grep -rnE '#[[:space:]]*zizmor:[[:space:]]*ignore' .github; then
+            echo "::error::Inline zizmor suppressions are not allowed; fix the finding instead"
+            exit 1
+          fi
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-config --min-severity low --format github .
+
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           cache: npm
@@ -92,13 +121,39 @@ jobs:
         run: npm test -- --coverage
 
       - name: Upload coverage reports
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         if: ${{ always() }}
         continue-on-error: true
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
           retention-days: 7
+
+  # package.json engines allow Node >= 22, while the ci job runs Node 24. This job builds and runs the
+  # unit suite on Node 22 so a 24-only API cannot ship unnoticed. It is a separate job (not a matrix on
+  # ci) so the required "ci" context keeps its name; the ruleset requires "node22" as well.
+  node22:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npx vitest run

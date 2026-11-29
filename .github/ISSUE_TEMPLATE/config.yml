@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/IIQ-Community/mcp-incidentiq/security/advisories/new
+    about: Report it privately. Never open a public issue for a vulnerability.
+  - name: Ask a question
+    url: https://github.com/IIQ-Community/mcp-incidentiq/discussions
+    about: Setup and usage questions go to Discussions.
+  - name: Help with your IncidentIQ instance
+    url: https://github.com/IIQ-Community/mcp-incidentiq/blob/main/SUPPORT.md
+    about: Accounts, permissions and API keys are handled by your district's IncidentIQ administrator.

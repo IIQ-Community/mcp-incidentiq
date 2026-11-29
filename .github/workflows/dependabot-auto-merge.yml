@@ -6,24 +6,25 @@ name: Dependabot auto-merge
 # need no human review. Grouped dev/prod minor+patch PRs (see dependabot.yml) merge as a unit.
 on: pull_request
 
-# Explicit job-level permissions are REQUIRED: the repo's default workflow token is read-only
-# (set by scripts/setup-github-governance.sh). These override the default for this workflow only,
-# so `gh pr merge --auto` can act. Removing them would silently re-break auto-merge.
-permissions:
-  contents: write
-  pull-requests: write
+# No workflow-wide scopes: the repo's default token is read-only (scripts/setup-github-governance.sh),
+# and only the auto-merge job below gets the write scopes `gh pr merge --auto` needs.
+# Removing the job-level block would silently re-break auto-merge.
+permissions: {}
 
 jobs:
   auto-merge:
-    # PR author, not github.actor: the lockfile-sync workflow's PAT push changes github.actor,
-    # which would otherwise make this auto-merge job skip on the post-sync run.
+    # Gate on the PR author, not github.actor: github.actor is whoever triggered this run (for
+    # example a maintainer re-running it or pushing to the branch), while the author stays Dependabot.
     if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Fetch Dependabot metadata
         id: meta
-        uses: dependabot/fetch-metadata@v3
-
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - name: Enable auto-merge for patch & minor updates
         if: ${{ steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor' }}
         run: gh pr merge --auto --merge "$PR_URL"

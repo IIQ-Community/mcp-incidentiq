@@ -1,0 +1,3 @@
+# Docs site builder for .github/workflows/docs.yml. Regenerate docs.txt with:
+#   uvx --python 3.12 --from pip-tools pip-compile --generate-hashes --strip-extras --allow-unsafe -o docs.txt docs.in
+zensical==0.1.4

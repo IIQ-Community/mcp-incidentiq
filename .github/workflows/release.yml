@@ -2,19 +2,22 @@ name: Release
 
 # semantic-release on every push to main: computes the next 0.x version from Conventional
 # Commits, publishes the package to GitHub Packages (@iiq-community scope) + a GitHub Release
-# (with the npm tarball attached as a token-free install), and commits the CHANGELOG /
-# CITATION.cff / package.json / package-lock.json / src/index.ts bump back with [skip ci].
-# The whole job runs on Node 24 (current LTS) + npm.
+# (with the npm tarball and a CycloneDX SBOM attached), commits the CHANGELOG / CITATION.cff /
+# package.json / package-lock.json / src/index.ts bump back with [skip ci] (signed), and attests
+# the tarball with build provenance and the SBOM. The job runs on Node 26 + npm.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      attest_tag:
+        description: 'Recovery only: re-attest an existing release (e.g. v0.9.0) instead of releasing. Leave empty for a normal run.'
+        required: false
+        default: ''
+        type: string
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  packages: write
+# No workflow-wide scopes; the release job below asks for exactly what it uses.
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -23,18 +26,24 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The release environment holds RELEASE_TOKEN and RELEASE_GPG_KEY and only allows refs/heads/main
+    # (scripts/setup-github-governance.sh), so a run on any other ref never sees those secrets.
+    environment: release
+    permissions:
+      contents: write # commit-back, tag, GitHub Release
+      issues: write # semantic-release success/fail comments
+      pull-requests: write # semantic-release success comments
+      packages: write # publish to GitHub Packages
+      id-token: write # sign attestations (Sigstore)
+      attestations: write # store attestations
+    env:
+      ATTEST_TAG: ${{ inputs.attest_tag }}
     steps:
-      # RELEASE_TOKEN is a fine-grained admin PAT (contents+issues+pull-requests write). The default
-      # GITHUB_TOKEN (github-actions[bot]) cannot bypass the main-branch ruleset, so semantic-release's
-      # commit-back to main would be blocked; the admin PAT bypasses as Repository admin. Create it at
-      # Settings > Secrets > Actions > RELEASE_TOKEN (see CONTRIBUTING > Repository Governance).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-          # Falls back to GITHUB_TOKEN when RELEASE_TOKEN is unset so non-release pushes still run;
-          # only an actual release's commit-back needs the admin PAT (else it is blocked by the ruleset).
-          token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
       # IMPORTANT: deliberately NO registry-url/scope here -- do NOT re-add them. With them, setup-node
       # writes a userconfig .npmrc containing `//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}` and
@@ -43,32 +52,75 @@ jobs:
       # injecting NPM_TOKEN -- so `npm publish` runs with an unset NODE_AUTH_TOKEN and 401s (verified
       # v0.5.0 failure, 2026-06-15). The registry is supplied by package.json `publishConfig.registry`,
       # and @semantic-release/npm writes `//npm.pkg.github.com/:_authToken=${NPM_TOKEN}` itself.
-      # Node 26 because semantic-release 26 requires node >=26.13. Only this job uses it: CI and the
-      # package's engines (>=22) stay on 22/24, since the published server still supports those.
+      # Node 26 because semantic-release 26 requires node >=26.13. Only this job uses it: CI tests 24
+      # and 22, since the published server's engines allow >=22.
       - name: Setup Node.js 26
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
           cache: npm
 
+      # --ignore-scripts: no dependency's install script runs in the job that holds the release
+      # credentials. (esbuild's postinstall only optimises its binary; build and tests do not need it.)
       - name: Install dependencies
-        run: npm ci
+        if: env.ATTEST_TAG == ''
+        run: npm ci --ignore-scripts
 
       - name: Build
+        if: env.ATTEST_TAG == ''
         run: npm run build
 
       - name: Test (release gate)
+        if: env.ATTEST_TAG == ''
         run: npm test
 
-      # semantic-release's @semantic-release/exec prepareCmd runs
-      # `node scripts/sync-release-version.js` here to sync package.json / CITATION.cff / src/index.ts.
+      - name: Import release signing key
+        if: env.ATTEST_TAG == ''
+        run: bash scripts/import-release-key.sh
+        env:
+          RELEASE_GPG_KEY: ${{ secrets.RELEASE_GPG_KEY }}
+          RELEASE_GPG_FINGERPRINT: ${{ vars.RELEASE_GPG_FINGERPRINT }}
+          RELEASE_COMMITTER_EMAIL: ${{ vars.RELEASE_COMMITTER_EMAIL }}
+
+      # semantic-release's prepare runs `node scripts/sync-release-version.js`, rebuilds dist with the new
+      # version and writes pack/sbom.cdx.json (.releaserc.json exec prepareCmd) before the npm plugin packs
+      # pack/*.tgz, so the tarball, the registry copy and the SBOM all carry the released version.
       - name: Semantic Release
+        if: env.ATTEST_TAG == ''
         run: npx semantic-release
         env:
-          # @semantic-release/git + github: admin PAT bypasses the main-branch ruleset for the commit-back
-          # (falls back to GITHUB_TOKEN on no-release pushes; a real release without the PAT fails at the
-          # ruleset-blocked commit-back).
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          # @semantic-release/npm -> GitHub Packages: the DEFAULT token, which gains packages:write from the
-          # job `permissions` above. NOT the admin PAT (not assumed to carry packages:write).
-          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN: a fine-grained PAT (this repo only; contents, issues and pull-requests write)
+          # held by the release environment. The default GITHUB_TOKEN cannot bypass the main-branch
+          # ruleset, so semantic-release's commit-back to main needs it; it is used only in this step.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # @semantic-release/npm -> GitHub Packages: the job token, which has packages:write above.
+          NPM_TOKEN: ${{ github.token }}
+          # The commit-back is signed by the key imported above; GitHub shows it Verified because this
+          # email is a verified address of the account that holds the public key.
+          GIT_COMMITTER_NAME: semantic-release-bot
+          GIT_COMMITTER_EMAIL: ${{ vars.RELEASE_COMMITTER_EMAIL }}
+
+      # Recovery path (workflow_dispatch with attest_tag): when a release was published but its
+      # attestation steps failed, fetch that release's own assets and attest them. The provenance then
+      # names this recovery run as the builder (see CONTRIBUTING > Repository Governance).
+      - name: Download release for re-attestation
+        if: env.ATTEST_TAG != ''
+        run: |
+          set -euo pipefail
+          [[ "$ATTEST_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::attest_tag must look like v1.2.3"; exit 1; }
+          gh release download "$ATTEST_TAG" -p '*.tgz' -p 'sbom.cdx.json' -D pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Attest build provenance
+        if: hashFiles('pack/*.tgz') != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'pack/*.tgz'
+
+      - name: Attest SBOM
+        if: hashFiles('pack/*.tgz') != ''
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: 'pack/*.tgz'
+          sbom-path: 'pack/sbom.cdx.json'
