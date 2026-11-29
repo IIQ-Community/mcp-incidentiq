@@ -753,12 +753,9 @@ ${userList}`,
     // Handle 404s specially for user lookups
     if (error.response?.status === 404) {
       if (name === 'user_get_current') {
-        return {
-          content: [{
-            type: 'text',
-            text: "The API key's user was not found in IncidentIQ.",
-          }],
-        };
+        const ownerId = client.keyOwnerId();
+        const ownRecord = ownerId ? `/users/${pathSegment(ownerId)}` : undefined;
+        return notFoundResult("The API key's user was not found in IncidentIQ.", error, ownRecord);
       }
       if (name.includes('get_details') || name.includes('by_location')) {
         return notFoundResult('User or resource not found.', error, recordPath(name, args));

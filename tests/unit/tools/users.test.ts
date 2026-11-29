@@ -99,6 +99,25 @@ describe('User Tools', () => {
         expect(result.content[0].text).toBe('Unable to retrieve current user information.');
         expect(result.isError).toBe(true);
       });
+
+      // Codex review: only a direct 404 on the key owner's own record says the user is missing.
+      it.each([
+        ['a direct 404 as a clean miss', false, undefined],
+        ['a 404 after a redirect as a failure', true, true],
+      ])('user_get_current reports %s', async (_label, redirect, isError) => {
+        const BASE = 'https://test.incidentiq.com/api/v1.0';
+        server.use(
+          http.get(`${BASE}/users/${USER_ID}`, () => redirect
+            ? new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })
+            : HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+          http.get(`${BASE}/elsewhere`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+        );
+        const client = testClient();
+        vi.spyOn(client, 'keyOwnerId').mockReturnValue(USER_ID);
+        const result = await handleUserTool('user_get_current', {}, client);
+        expect(result.content[0].text).toBe("The API key's user was not found in IncidentIQ.");
+        expect(result.isError).toBe(isError);
+      });
     });
 
     describe('user_get_all_agents', () => {
