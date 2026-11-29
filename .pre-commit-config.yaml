@@ -1,8 +1,28 @@
-# Conventional Commits enforcement via the pre-commit framework (NOT husky).
-# The pre-commit tool is installed via apt in .devcontainer/Dockerfile;
-# run `pre-commit install --hook-type commit-msg` once per clone to wire this hook.
-default_install_hook_types: [commit-msg]
+# Local commit checks via the pre-commit framework (NOT husky):
+#   pre-commit stage: gitleaks secret scan, oxlint and the Prettier check on staged TypeScript
+#   commit-msg stage: commitlint (Conventional Commits)
+# Setup once per clone (WSL2/Linux/macOS): install pre-commit (`uv tool install pre-commit`, or your
+# distro's package), run `npm ci` (the lint hooks use node_modules/.bin), then `pre-commit install`.
+# CI runs the same lint, format and secret checks, so the hooks only make failures show up sooner.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
 repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: oxlint
+        name: oxlint (type-aware)
+        entry: node_modules/.bin/oxlint --type-aware --deny-warnings
+        language: system
+        files: ^(src|tests)/.*\.ts$
+      - id: prettier
+        name: prettier --check
+        entry: node_modules/.bin/prettier --check
+        language: system
+        files: ^(src|tests)/.*\.ts$|^[^/]*\.config\.mts$
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.25.0
     hooks:
