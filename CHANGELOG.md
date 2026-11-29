@@ -5,6 +5,37 @@ All notable changes to MCP IncidentIQ will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# [0.8.0](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.7.0...v0.8.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* **config:** validate settings once and fail fast on bad values ([8be3dd7](https://github.com/IIQ-Community/mcp-incidentiq/commit/8be3dd772451a6498f08592f4a564e12b00e29ec))
+* refuse base URLs without "//" and round paging before every check ([d398fbe](https://github.com/IIQ-Community/mcp-incidentiq/commit/d398fbe0f468a3422e41c2b9a07d4e7517a41da6))
+* **security:** close gaps found in Spec A verification review ([143d660](https://github.com/IIQ-Community/mcp-incidentiq/commit/143d6605872954092e2c0d4a9c055079bad37d00)), closes [#96](https://github.com/IIQ-Community/mcp-incidentiq/issues/96)
+* **security:** log to stderr only and never log values or bodies ([c8a04b6](https://github.com/IIQ-Community/mcp-incidentiq/commit/c8a04b676df706d1d4ba09b51cc9219a8024d908))
+* **security:** refuse non-finite numbers and tab-only header settings ([77a183c](https://github.com/IIQ-Community/mcp-incidentiq/commit/77a183c3bef557a01fe7d40596b1c58d11cc0134)), closes [#98](https://github.com/IIQ-Community/mcp-incidentiq/issues/98)
+* **server:** keep dotenv debug off stdout and flag failed report requests ([5065fba](https://github.com/IIQ-Community/mcp-incidentiq/commit/5065fba511ca00abea72cbff98e8f036894ef810))
+* **server:** report startup errors in one line without a stack ([4a63b1d](https://github.com/IIQ-Community/mcp-incidentiq/commit/4a63b1df97843edf8a58051f2243c05d07f403e2))
+* **tools:** allow a clean 404 only for a tool's own record request ([3412ff8](https://github.com/IIQ-Community/mcp-incidentiq/commit/3412ff8be6ca05615cf5d29bb5959bebb969b3d7))
+* **tools:** classify a 404 by the request that failed ([5e5fed1](https://github.com/IIQ-Community/mcp-incidentiq/commit/5e5fed152d02e5b9a6e49ea3b2e33ad5f5d7b4e9))
+* **tools:** close gaps found in the first Codex recheck ([6785b18](https://github.com/IIQ-Community/mcp-incidentiq/commit/6785b18298f7856875db9da4e3075e8319c1ac71)), closes [#98](https://github.com/IIQ-Community/mcp-incidentiq/issues/98)
+* **tools:** flag 404s on collection requests and blank header settings ([c4c60dd](https://github.com/IIQ-Community/mcp-incidentiq/commit/c4c60ddeac60346ec06d47b40f84bd09e023bf96))
+* **tools:** flag a missing report when its elements request failed ([df069d8](https://github.com/IIQ-Community/mcp-incidentiq/commit/df069d8b56d20d9246d126f23ed05318dbed8227))
+* **tools:** flag asset lookups whose 404 came through a redirect ([caa4a5d](https://github.com/IIQ-Community/mcp-incidentiq/commit/caa4a5de2f1f117bc7905a70657187261d2d9171))
+* **tools:** flag asset searches whose page-zero total lookup fails ([bacc6c5](https://github.com/IIQ-Community/mcp-incidentiq/commit/bacc6c5f468519fd629805326f81f00d6f32ab2e))
+* **tools:** flag every failed tool call with isError ([ff79332](https://github.com/IIQ-Community/mcp-incidentiq/commit/ff79332039af5e2fe0b2ea9340fbd6c576b5edce))
+* **tools:** flag user_get_current when its 404 came through a redirect ([b55d26e](https://github.com/IIQ-Community/mcp-incidentiq/commit/b55d26e7608b8c64eeb5ed3dac9fbc808fe1b504))
+* **tools:** keep rounding fractional page values instead of refusing them ([c89ba51](https://github.com/IIQ-Community/mcp-incidentiq/commit/c89ba5110c0147b8eb27ada4a3e24c9e2fe44a70)), closes [#98](https://github.com/IIQ-Community/mcp-incidentiq/issues/98)
+* **tools:** match a 404 to the exact record path and status IDs in any case ([437a1bb](https://github.com/IIQ-Community/mcp-incidentiq/commit/437a1bb0568d7b06be0358d1eb9ac75c9648cc1e))
+* **tools:** never read a redirected 404 as a record miss; flag site issues when every lookup fails ([6f90863](https://github.com/IIQ-Community/mcp-incidentiq/commit/6f908636517ebff5b0a2382f3f84a685042b2816))
+* **tools:** validate tool arguments before any request ([3dcc74e](https://github.com/IIQ-Community/mcp-incidentiq/commit/3dcc74e3f6ae26eeddc3b90e5db1c98c26a41a9b))
+
+
+### Features
+
+* **tools:** add titles and behaviour hints to every tool ([f12f6e0](https://github.com/IIQ-Community/mcp-incidentiq/commit/f12f6e0a5c1cbf7c90dcc92d54bd98537c334bdf))
+
 # [0.7.0](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.6.1...v0.7.0) (2026-11-28)
 
 
