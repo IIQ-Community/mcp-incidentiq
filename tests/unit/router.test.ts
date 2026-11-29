@@ -92,7 +92,9 @@ describe('tool router', () => {
     }));
     const text = (await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET })).content[0]?.text ?? '';
     const module = name.startsWith('team_') ? 'team' : 'purchase order';
+    const result = await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET });
     expect(text).toBe(`Error: Unknown ${module} tool: ${name}`);
+    expect(result.isError).toBe(true);
     expect(paths).toEqual([]);
   });
 
@@ -258,5 +260,44 @@ describe('tool router', () => {
     const text = (await injected.callTool('analytics_asset_verification_type', {})).content[0]?.text ?? '';
     expect(request).toHaveBeenCalledWith({ method: 'GET', url: '/analytics/assets/by-verification-type' });
     expect(text).toContain('• Scan: 2 assets (100.0%)');
+  });
+});
+
+// Spec A criterion 4: isError is set exactly when a call failed, whatever the module and failure branch.
+describe('isError', () => {
+  const router = createToolRouter();
+  const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const FAILURE_TEXT = /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error)|may not be available/;
+  const argsFor = (tool: { inputSchema: Record<string, unknown> }) =>
+    Object.fromEntries(((tool.inputSchema.required as string[] | undefined) ?? []).map((key) => [key, GUID]));
+
+  it.each([500, 404, 401])('matches the failure text for every tool when IIQ answers %s', async (status) => {
+    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status })));
+    const wrong: string[] = [];
+    let failures = 0;
+    for (const tool of router.listTools()) {
+      const result = await router.callTool(tool.name, argsFor(tool));
+      const text = result.content.map((c) => c.text).join('\n');
+      const failed = FAILURE_TEXT.test(text);
+      if (failed) failures++;
+      if ((result.isError === true) !== failed) wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(failures).toBeGreaterThan(50);
+  });
+
+  it('flags a failed test_connection and not a successful one', async () => {
+    expect((await router.callTool('test_connection', {})).isError).toBeUndefined();
+    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({}, { status: 401 })));
+    const failed = await router.callTool('test_connection', {});
+    expect(failed.content[0].text).toMatch(/^❌ Connection failed/);
+    expect(failed.isError).toBe(true);
+  });
+
+  it('flags a router-level throw', async () => {
+    const injected = createToolRouter({ request: vi.fn().mockRejectedValue(new Error('boom')) } as unknown as IncidentIQClient);
+    const result = await injected.callTool('analytics_asset_verification_type', {});
+    expect(result.content[0].text).toBe('Error: boom');
+    expect(result.isError).toBe(true);
   });
 });

@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import { formatListPage, iiqListAll, iiqServerTotal, matchesText, withTruncationNote } from '../api/paging.js';
@@ -580,12 +580,7 @@ ID: ${location.LocationId}`,
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced location tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced location tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially
@@ -598,11 +593,6 @@ ID: ${location.LocationId}`,
       };
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

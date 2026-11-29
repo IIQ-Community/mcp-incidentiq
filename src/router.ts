@@ -12,7 +12,7 @@ import { slaTools, handleSlaTool } from './tools/slas.js';
 import { viewTools, handleViewTool } from './tools/views.js';
 import { notificationTools, handleNotificationTool } from './tools/notifications.js';
 import { analyticsTools, handleAnalyticsTool } from './tools/analytics.js';
-import type { ToolDefinition, ToolHandler, ToolResult } from './tools/result.js';
+import { errorResult, type ToolDefinition, type ToolHandler, type ToolResult } from './tools/result.js';
 
 export type { ToolDefinition, ToolResult } from './tools/result.js';
 
@@ -44,7 +44,7 @@ function wrapped(handle: ToolHandler): ToolHandler {
       const result = await handle(name, args);
       return isToolResult(result) ? result : text(JSON.stringify(result, null, 2));
     } catch (error: any) {
-      return text(`Error: ${error.message}`);
+      return errorResult(`Error: ${error.message}`);
     }
   };
 }
@@ -71,13 +71,11 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
   async function testConnection(): Promise<ToolResult> {
     try {
       const result = await client.testConnection();
-      return text(
-        result.connected
-          ? `✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`
-          : `❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`
-      );
+      return result.connected
+        ? text(`✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`)
+        : errorResult(`❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`);
     } catch (error: any) {
-      return text(`Connection error: ${error.message}`);
+      return errorResult(`Connection error: ${error.message}`);
     }
   }
 

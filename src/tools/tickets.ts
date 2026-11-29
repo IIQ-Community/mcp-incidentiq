@@ -13,7 +13,7 @@
 import { IncidentIQClient } from '../api/client.js';
 import { pathSegment } from '../api/path.js';
 import { formatTicketSla } from './slas.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 import { iiqPagingParams, iiqTotalRows } from '../api/paging.js';
 import {
   Ticket,
@@ -783,23 +783,9 @@ ID: ${ticket.TicketId}`,
       }
       
       default:
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error: Unknown ticket tool "${name}".`,
-            },
-          ],
-        };
+        return errorResult(`Error: Unknown ticket tool "${name}".`);
     }
   } catch (error: any) {
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Error: ${error.message}`,
-        },
-      ],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

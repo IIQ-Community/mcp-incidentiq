@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { IIQ_LIST_BODY, formatListPage, iiqListAll, matchesText } from '../api/paging.js';
 
@@ -652,23 +652,13 @@ Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced custom field tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced custom field tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('student')) {
-        return {
-          content: [{
-            type: 'text',
-            text: 'This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.',
-          }],
-        };
+        return errorResult('This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.');
       }
       return {
         content: [{
@@ -678,11 +668,6 @@ Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription
       };
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

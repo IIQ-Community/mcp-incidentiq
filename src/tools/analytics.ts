@@ -12,7 +12,7 @@ import { GUID } from '../api/lookups.js';
 import { formatListPage } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import { PaginatedResponse } from '../types/common.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 
 // Analytics-specific types
 export interface AnalyticsDataPoint {
@@ -264,29 +264,14 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
       }
 
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown analytics tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown analytics tool "${name}".`);
     }
   } catch (error: any) {
     // Check if it's a 404 (endpoint doesn't exist)
     if (error.response?.status === 404) {
-      return {
-        content: [{
-          type: 'text',
-          text: `Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`,
-        }],
-      };
+      return errorResult(`Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`);
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_STATUSES, ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import {
@@ -729,12 +729,7 @@ ${fundingList}
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced asset tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced asset tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially for lookup endpoints
@@ -749,11 +744,6 @@ ${fundingList}
       }
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

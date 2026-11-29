@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import {
   IIQ_LIST_BODY, formatListPage, iiqListAll, mapLimit, matchesText, normalizePageIndex, normalizePageSize, withTruncationNote,
@@ -409,23 +409,13 @@ ID: ${type.IssueTypeId}`,
       }
 
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced issues tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced issues tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('classroom') || name.includes('student')) {
-        return {
-          content: [{
-            type: 'text',
-            text: 'This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.',
-          }],
-        };
+        return errorResult('This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.');
       }
       return {
         content: [{
@@ -435,11 +425,6 @@ ID: ${type.IssueTypeId}`,
       };
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

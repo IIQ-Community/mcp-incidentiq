@@ -7,7 +7,7 @@ import type { IncidentIQClient } from '../api/client.js';
 import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
 import { formatListPage, iiqServerTotal, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import type { IIQNotification, IIQNotificationEmail, PaginatedResponse } from '../types/common.js';
-import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for notifications and ticket emails. */
 export const notificationTools: ToolDefinition[] = [
@@ -194,15 +194,15 @@ async function notificationResult(name: string, args: any, client: IncidentIQCli
     case 'notification_get_unarchived':
       return notificationPage(args, 'No unarchived notifications.', (paging) => client.getUnarchivedNotifications(paging));
     case 'notification_mark_all_read':
-      return textResult(await client.markAllNotificationsRead()
-        ? 'All notifications marked as read.'
-        : 'Failed to mark notifications as read.');
+      return await client.markAllNotificationsRead()
+        ? textResult('All notifications marked as read.')
+        : errorResult('Failed to mark notifications as read.');
     case 'notification_mark_read': {
       if (!args.notification_id) throw new Error('notification_id is required');
       const id = args.notification_id;
-      return textResult(await client.markNotificationRead(id)
-        ? `Notification ${id} marked as read.`
-        : `Failed to mark notification ${id} as read.`);
+      return await client.markNotificationRead(id)
+        ? textResult(`Notification ${id} marked as read.`)
+        : errorResult(`Failed to mark notification ${id} as read.`);
     }
     default:
       throw new Error(`Unknown tool: ${name}`);
@@ -213,6 +213,6 @@ export async function handleNotificationTool(name: string, args: any, client: In
   try {
     return await notificationResult(name, args ?? {}, client);
   } catch (error: any) {
-    return textResult(`Error: ${error.message}`);
+    return errorResult(`Error: ${error.message}`);
   }
 }
