@@ -75,6 +75,27 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --ignore-gitleaks-allow \
             --gitleaks-ignore-path "$empty_ignore" --log-opts="--diff-merges=remerge $range" .
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # zizmor audits every workflow and dependabot.yml (pinned actions, credentials, permissions,
+      # cooldowns). It installs only from the hash-locked .github/requirements/zizmor.txt and runs with
+      # --no-config, so a zizmor.yml in the checkout cannot turn audits off; inline `zizmor: ignore`
+      # comments are refused before it runs. See CONTRIBUTING > Repository Governance for what this
+      # cannot stop while SOLO_MODE needs no approvals.
+      - name: Workflow lint (zizmor)
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes -r .github/requirements/zizmor.txt
+          if grep -rnE '#[[:space:]]*zizmor:[[:space:]]*ignore' .github; then
+            echo "::error::Inline zizmor suppressions are not allowed; fix the finding instead"
+            exit 1
+          fi
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-config --min-severity low --format github .
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

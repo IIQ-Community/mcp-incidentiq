@@ -34,8 +34,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.x'
-      - run: pip install zensical
+          # Matches the Python the hash-locked .github/requirements/docs.txt was compiled for.
+          python-version: '3.12'
+      - run: pip install --require-hashes -r .github/requirements/docs.txt
       - run: zensical build --clean
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
