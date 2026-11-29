@@ -13,7 +13,12 @@ type Property = Record<string, any>;
 
 // strictNumbers: a JSON literal such as 1e400 parses to Infinity, which must not count as a number (Codex review).
 const ajv = new Ajv({
-  allErrors: true, removeAdditional: 'all', coerceTypes: false, useDefaults: false, strict: false, strictNumbers: true,
+  allErrors: true,
+  removeAdditional: 'all',
+  coerceTypes: false,
+  useDefaults: false,
+  strict: false,
+  strictNumbers: true,
   verbose: true,
 });
 const compiled = new WeakMap<ToolDefinition, ValidateFunction>();
@@ -23,12 +28,12 @@ const compiled = new WeakMap<ToolDefinition, ValidateFunction>();
  * which also take an entity name (Ticket, Asset, User).
  */
 function isGuidString(key: string, prop: Property): boolean {
-  return prop.type === 'string' && key !== 'entityType' && (/GUID/i.test(prop.description ?? '') || /Id$/.test(key));
+  return prop.type === 'string' && key !== 'entityType' && (/GUID/i.test(prop.description ?? '') || key.endsWith('Id'));
 }
 
 /** D4: array items of a property named `*Ids`. */
 function isGuidArray(key: string, prop: Property): boolean {
-  return prop.type === 'array' && /Ids$/.test(key) && prop.items?.type === 'string';
+  return prop.type === 'array' && key.endsWith('Ids') && prop.items?.type === 'string';
 }
 
 /** D11: the documented page-size maximum, read from the description ("max: 100"). */
@@ -52,7 +57,9 @@ function constrainProperty(key: string, prop: Property): Property {
 /** A copy of `tool` whose schema carries the GUID patterns and paging bounds that are enforced. */
 export function constrainSchema(tool: ToolDefinition): ToolDefinition {
   const properties = (tool.inputSchema.properties ?? {}) as Record<string, Property>;
-  const constrained = Object.fromEntries(Object.entries(properties).map(([key, prop]) => [key, constrainProperty(key, prop)]));
+  const constrained = Object.fromEntries(
+    Object.entries(properties).map(([key, prop]) => [key, constrainProperty(key, prop)]),
+  );
   return { ...tool, inputSchema: { ...tool.inputSchema, properties: constrained } };
 }
 
@@ -69,7 +76,10 @@ export function guidFields(tools: ToolDefinition[]): string[] {
 
 function fieldOf(error: ErrorObject): string {
   const path = error.instancePath.split('/').filter(Boolean);
-  return path.reduce((field, part) => (/^\d+$/.test(part) ? `${field}[${part}]` : field ? `${field}.${part}` : part), '');
+  return path.reduce(
+    (field, part) => (/^\d+$/.test(part) ? `${field}[${part}]` : field ? `${field}.${part}` : part),
+    '',
+  );
 }
 
 function bounds(schema: Property): string {

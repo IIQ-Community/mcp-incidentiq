@@ -14,41 +14,41 @@ export const viewTools: ToolDefinition[] = [
     description: 'Get list of all available views in the system',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'view_list_user',
     description: 'Get views available to the current user',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'view_list_tickets',
     description: 'Get all ticket-specific views',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'view_list_assets',
     description: 'Get all asset-specific views',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'view_list_users',
     description: 'Get all user directory views',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
-  }
+      properties: {},
+    },
+  },
 ];
 
 /** View as returned by the /views routes (live shape, probed 2026-11-27): no Description, IsPublic or IsDefault. */
@@ -80,12 +80,31 @@ function viewRow(view: IIQView): string {
 }
 
 /** Title, empty text and client call for each view tool. Only views IIQ returns are listed. */
-const VIEW_LISTS: Record<string, { title: string; emptyText: string; read: (client: IncidentIQClient) => Promise<IIQView[]> }> = {
+const VIEW_LISTS: Record<
+  string,
+  { title: string; emptyText: string; read: (client: IncidentIQClient) => Promise<IIQView[]> }
+> = {
   view_list_all: { title: 'Views', emptyText: 'No views configured.', read: (client) => client.getViews() },
-  view_list_user: { title: 'Your views', emptyText: 'No views saved for you.', read: (client) => client.getUserViews() },
-  view_list_tickets: { title: 'Ticket views', emptyText: 'No ticket views configured.', read: (client) => client.getTicketViews() },
-  view_list_assets: { title: 'Asset views', emptyText: 'No asset views configured.', read: (client) => client.getAssetViews() },
-  view_list_users: { title: 'User views', emptyText: 'No user views configured.', read: (client) => client.getUserSpecificViews() },
+  view_list_user: {
+    title: 'Your views',
+    emptyText: 'No views saved for you.',
+    read: (client) => client.getUserViews(),
+  },
+  view_list_tickets: {
+    title: 'Ticket views',
+    emptyText: 'No ticket views configured.',
+    read: (client) => client.getTicketViews(),
+  },
+  view_list_assets: {
+    title: 'Asset views',
+    emptyText: 'No asset views configured.',
+    read: (client) => client.getAssetViews(),
+  },
+  view_list_users: {
+    title: 'User views',
+    emptyText: 'No user views configured.',
+    read: (client) => client.getUserSpecificViews(),
+  },
 };
 
 export async function handleViewTool(name: string, _args: any, client: IncidentIQClient): Promise<ToolResult> {
@@ -93,7 +112,9 @@ export async function handleViewTool(name: string, _args: any, client: IncidentI
     const list = VIEW_LISTS[name];
     if (!list) throw new Error(`Unknown tool: ${name}`);
     const views = await list.read(client);
-    return textResult(views.length ? `${list.title} (${views.length}):\n\n${views.map(viewRow).join('\n\n')}` : list.emptyText);
+    return textResult(
+      views.length ? `${list.title} (${views.length}):\n\n${views.map(viewRow).join('\n\n')}` : list.emptyText,
+    );
   } catch (error: any) {
     return errorResult(`Error: ${error.message}`);
   }

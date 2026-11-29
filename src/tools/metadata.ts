@@ -41,7 +41,8 @@ export const RECORD_LOOKUPS: Record<string, { arg: string; path: string }> = {
 /** The exact path of a record lookup's own request (`/custom-fields/<id>`), or undefined for any other tool. */
 export function recordPath(name: string, args: unknown): string | undefined {
   const lookup = RECORD_LOOKUPS[name];
-  const id = lookup && typeof args === 'object' && args !== null ? (args as Record<string, unknown>)[lookup.arg] : undefined;
+  const id =
+    lookup && typeof args === 'object' && args !== null ? (args as Record<string, unknown>)[lookup.arg] : undefined;
   return typeof id === 'string' && id !== '' ? `/${lookup.path}${encodeURIComponent(id)}` : undefined;
 }
 

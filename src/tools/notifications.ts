@@ -20,10 +20,10 @@ export const notificationTools: ToolDefinition[] = [
       properties: {
         ticket_id: {
           type: 'string',
-          description: 'The GUID of the ticket'
-        }
-      }
-    }
+          description: 'The GUID of the ticket',
+        },
+      },
+    },
   },
   {
     name: 'notification_query',
@@ -34,28 +34,28 @@ export const notificationTools: ToolDefinition[] = [
         include_read: {
           type: 'boolean',
           description: 'Include read notifications',
-          default: true
+          default: true,
         },
         include_archived: {
           type: 'boolean',
           description: 'Include archived notifications',
-          default: false
+          default: false,
         },
         include_unarchived: {
           type: 'boolean',
           description: 'Include unarchived notifications',
-          default: true
+          default: true,
         },
         pageIndex: {
           type: 'number',
-          description: 'Page to return, 0-based (default 0)'
+          description: 'Page to return, 0-based (default 0)',
         },
         pageSize: {
           type: 'number',
-          description: 'Notifications per page (default 20)'
-        }
-      }
-    }
+          description: 'Notifications per page (default 20)',
+        },
+      },
+    },
   },
   {
     name: 'notification_get_unread',
@@ -65,14 +65,14 @@ export const notificationTools: ToolDefinition[] = [
       properties: {
         pageIndex: {
           type: 'number',
-          description: 'Page to return, 0-based (default 0)'
+          description: 'Page to return, 0-based (default 0)',
         },
         pageSize: {
           type: 'number',
-          description: 'Notifications per page (default 20)'
-        }
-      }
-    }
+          description: 'Notifications per page (default 20)',
+        },
+      },
+    },
   },
   {
     name: 'notification_get_unarchived',
@@ -82,22 +82,22 @@ export const notificationTools: ToolDefinition[] = [
       properties: {
         pageIndex: {
           type: 'number',
-          description: 'Page to return, 0-based (default 0)'
+          description: 'Page to return, 0-based (default 0)',
         },
         pageSize: {
           type: 'number',
-          description: 'Notifications per page (default 20)'
-        }
-      }
-    }
+          description: 'Notifications per page (default 20)',
+        },
+      },
+    },
   },
   {
     name: 'notification_mark_all_read',
     description: 'Mark all notifications as read',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'notification_mark_read',
@@ -108,14 +108,14 @@ export const notificationTools: ToolDefinition[] = [
       properties: {
         notification_id: {
           type: 'string',
-          description: 'The GUID of the notification to mark as read'
-        }
-      }
-    }
-  }
+          description: 'The GUID of the notification to mark as read',
+        },
+      },
+    },
+  },
 ];
 
-const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${String(id)}` : undefined);
 const daySuffix = (value: unknown): string => {
   const day = displayDay(value);
   return day ? ` — ${day}` : '';
@@ -143,7 +143,9 @@ function notificationRow(notification: IIQNotification): string {
 function emailRow(email: IIQNotificationEmail): string {
   const from = shown(email.From);
   const recipients = Array.isArray(email.To)
-    ? email.To.filter((address): address is string => typeof address === 'string' && isPresent(address)).map((a) => a.trim())
+    ? email.To.filter((address): address is string => typeof address === 'string' && isPresent(address)).map((a) =>
+        a.trim(),
+      )
     : [];
   const routing = segments([from && `From: ${from}`, recipients.length ? `To: ${recipients.join(', ')}` : undefined]);
   return lines([
@@ -159,7 +161,7 @@ type Paging = { pageIndex: number; pageSize: number };
 async function notificationPage(
   args: any,
   emptyText: string,
-  read: (paging: Paging) => Promise<PaginatedResponse<IIQNotification>>
+  read: (paging: Paging) => Promise<PaginatedResponse<IIQNotification>>,
 ): Promise<ToolResult> {
   const pageIndex = normalizePageIndex(args.pageIndex);
   const pageSize = normalizePageSize(args.pageSize || 20);
@@ -168,7 +170,11 @@ async function notificationPage(
   return formatListPage({
     rows: response?.Items ?? [],
     total: await iiqServerTotal(response, pageIndex, readPage),
-    pageIndex, pageSize, noun: 'notifications', emptyText, render: notificationRow,
+    pageIndex,
+    pageSize,
+    noun: 'notifications',
+    emptyText,
+    render: notificationRow,
   });
 }
 
@@ -177,9 +183,11 @@ async function notificationResult(name: string, args: any, client: IncidentIQCli
     case 'notification_get_ticket_emails': {
       if (!args.ticket_id) throw new Error('ticket_id is required');
       const emails = await client.getTicketEmails(args.ticket_id);
-      return textResult(emails.length
-        ? `Emails for ticket ${args.ticket_id} (${emails.length}):\n\n${emails.map(emailRow).join('\n\n')}`
-        : `No emails found for ticket ${args.ticket_id}.`);
+      return textResult(
+        emails.length
+          ? `Emails for ticket ${args.ticket_id} (${emails.length}):\n\n${emails.map(emailRow).join('\n\n')}`
+          : `No emails found for ticket ${args.ticket_id}.`,
+      );
     }
     case 'notification_query': {
       const filters = {
@@ -192,15 +200,17 @@ async function notificationResult(name: string, args: any, client: IncidentIQCli
     case 'notification_get_unread':
       return notificationPage(args, 'No unread notifications.', (paging) => client.getUnreadNotifications(paging));
     case 'notification_get_unarchived':
-      return notificationPage(args, 'No unarchived notifications.', (paging) => client.getUnarchivedNotifications(paging));
+      return notificationPage(args, 'No unarchived notifications.', (paging) =>
+        client.getUnarchivedNotifications(paging),
+      );
     case 'notification_mark_all_read':
-      return await client.markAllNotificationsRead()
+      return (await client.markAllNotificationsRead())
         ? textResult('All notifications marked as read.')
         : errorResult('Failed to mark notifications as read.');
     case 'notification_mark_read': {
       if (!args.notification_id) throw new Error('notification_id is required');
       const id = args.notification_id;
-      return await client.markNotificationRead(id)
+      return (await client.markNotificationRead(id))
         ? textResult(`Notification ${id} marked as read.`)
         : errorResult(`Failed to mark notification ${id} as read.`);
     }

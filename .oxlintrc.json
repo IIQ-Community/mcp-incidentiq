@@ -1,0 +1,13 @@
+{
+  // Lint with `npm run lint` (oxlint --type-aware). oxlint 1.93.0 and oxlint-tsgolint 7.0.2007 are pinned as a
+  // pair; oxlint-tsgolint is built on TypeScript 7.0.2, so bump all three together.
+  // Spec E: enable typescript/no-explicit-any and typescript/no-unsafe-* once handler args are typed.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-misused-promises": "error",
+    "typescript/explicit-module-boundary-types": ["error", { "allowArgumentsExplicitlyTypedAsAny": true }]
+  }
+}

@@ -11,18 +11,21 @@ import { testClient, withClient } from '../../helpers/client';
  */
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object = {}) => (await withClient(handleIssuesTool)(name, args)).content[0].text;
 const bullets = (text: string) => text.split('\n').filter((line) => line.trimStart().startsWith('• '));
-const schemaOf = (name: string) => issuesTools.find((t) => t.name === name)?.inputSchema.properties as Record<string, unknown>;
+const schemaOf = (name: string) =>
+  issuesTools.find((t) => t.name === name)?.inputSchema.properties as Record<string, unknown>;
 
 let seen: URL[] = [];
 const types = Array.from({ length: 60 }, (_, i) => ({
-  IssueTypeId: `t${i}`, Name: `Type ${i}`, ProductId: 'prod', Scope: i % 3 === 0 ? 'Site' : 'Global',
+  IssueTypeId: `t${i}`,
+  Name: `Type ${i}`,
+  ProductId: 'prod',
+  Scope: i % 3 === 0 ? 'Site' : 'Global',
 }));
 const useTypes = () => {
   seen = [];
@@ -36,21 +39,28 @@ const useTypes = () => {
       const s = Number(url.searchParams.get('$s') ?? 20);
       const items = types.slice(p * s, p * s + s);
       return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: types.length } });
-    })
+    }),
   );
 };
 
 describe('I1 issues_get_type_details', () => {
   it('renders GET /issues/types/{id} Item', async () => {
-    server.use(http.get(`${BASE}/issues/types/:id`, ({ params }) =>
-      HttpResponse.json({ Item: { IssueTypeId: params.id, Name: 'Broken screen', Scope: 'Global', ProductId: 'prod' } })));
+    server.use(
+      http.get(`${BASE}/issues/types/:id`, ({ params }) =>
+        HttpResponse.json({
+          Item: { IssueTypeId: params.id, Name: 'Broken screen', Scope: 'Global', ProductId: 'prod' },
+        }),
+      ),
+    );
     expect(await run('issues_get_type_details', { typeId: 'abc' })).toBe(
-      'Issue Type Details:\nName: Broken screen\nScope: Global\nProduct ID: prod\nID: abc'
+      'Issue Type Details:\nName: Broken screen\nScope: Global\nProduct ID: prod\nID: abc',
     );
   });
 
   it('tolerates a bare object', async () => {
-    server.use(http.get(`${BASE}/issues/types/:id`, () => HttpResponse.json({ IssueTypeId: 'x', Name: 'Bare', Scope: 'Site' })));
+    server.use(
+      http.get(`${BASE}/issues/types/:id`, () => HttpResponse.json({ IssueTypeId: 'x', Name: 'Bare', Scope: 'Site' })),
+    );
     expect(await run('issues_get_type_details', { typeId: 'x' })).toContain('Name: Bare\nScope: Site');
   });
 });
@@ -61,8 +71,10 @@ describe('I2 issues_get_types', () => {
     const text = await run('issues_get_types', { pageIndex: 2 });
     expect(text).toBe(
       'Found 60 issue types (showing 10):\n\n' +
-      Array.from({ length: 10 }, (_, k) => 50 + k).map((i) => `• Type ${i}\n  Scope: ${i % 3 === 0 ? 'Site' : 'Global'} | ID: t${i}`).join('\n\n') +
-      '\n\nPage 3 of 3'
+        Array.from({ length: 10 }, (_, k) => 50 + k)
+          .map((i) => `• Type ${i}\n  Scope: ${i % 3 === 0 ? 'Site' : 'Global'} | ID: t${i}`)
+          .join('\n\n') +
+        '\n\nPage 3 of 3',
     );
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((url) => url.searchParams.has('$s'))).toBe(true);
@@ -94,10 +106,22 @@ describe('I3 removed arguments', () => {
 describe('I4-I6 removed issues tools', () => {
   it('no longer advertises tools IIQ cannot back', () => {
     const names = issuesTools.map((t) => t.name);
-    const removed = ['issues_get_common_issues', 'issues_find_by_keyword', 'issues_get_categories', 'issues_get_category_hierarchy',
-      'issues_get_common_categories', 'issues_get_priorities', 'issues_get_priority_sla', 'issues_get_chromebook_issues',
-      'issues_get_network_issues', 'issues_get_parent_portal', 'issues_get_templates', 'issues_get_by_building',
-      'issues_get_recurring', 'issues_get_seasonal'];
+    const removed = [
+      'issues_get_common_issues',
+      'issues_find_by_keyword',
+      'issues_get_categories',
+      'issues_get_category_hierarchy',
+      'issues_get_common_categories',
+      'issues_get_priorities',
+      'issues_get_priority_sla',
+      'issues_get_chromebook_issues',
+      'issues_get_network_issues',
+      'issues_get_parent_portal',
+      'issues_get_templates',
+      'issues_get_by_building',
+      'issues_get_recurring',
+      'issues_get_seasonal',
+    ];
     expect(removed.filter((name) => names.includes(name))).toEqual([]);
   });
 });
@@ -110,7 +134,9 @@ describe('X1 issues_get_site_issues', () => {
   let inFlight = 0;
   let maxInFlight = 0;
   const useSite = (detail: (id: string) => Response) => {
-    detailCalls = []; inFlight = 0; maxInFlight = 0;
+    detailCalls = [];
+    inFlight = 0;
+    maxInFlight = 0;
     server.use(
       http.get(`${BASE}/issues/site`, () => HttpResponse.json({ Items: siteRows })),
       http.get(`${BASE}/issues/:id`, async ({ params }) => {
@@ -121,10 +147,15 @@ describe('X1 issues_get_site_issues', () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         inFlight--;
         return detail(id);
-      })
+      }),
     );
   };
-  const issue = (id: string) => ({ IssueId: id, Name: `Issue ${id.slice(3)}`, IssueCategoryName: 'Hardware', Scope: 'Site' });
+  const issue = (id: string) => ({
+    IssueId: id,
+    Name: `Issue ${id.slice(3)}`,
+    IssueCategoryName: 'Hardware',
+    Scope: 'Site',
+  });
 
   // Codex review: when every name lookup on the page fails, the rows stay but the call is flagged.
   it('flags the page when every detail lookup fails, not when only some do', async () => {
@@ -142,8 +173,8 @@ describe('X1 issues_get_site_issues', () => {
     const text = await run('issues_get_site_issues');
     expect(text).toBe(
       'Found 60 site issues (showing 25):\n\n' +
-      Array.from({ length: 25 }, (_, i) => `• Issue ${i} (Hardware)`).join('\n\n') +
-      '\n\nPage 1 of 3'
+        Array.from({ length: 25 }, (_, i) => `• Issue ${i} (Hardware)`).join('\n\n') +
+        '\n\nPage 1 of 3',
     );
     expect([...detailCalls].sort()).toEqual(Array.from({ length: 25 }, (_, i) => `iss${i}`).sort());
     expect(maxInFlight).toBeLessThanOrEqual(4);
@@ -151,19 +182,26 @@ describe('X1 issues_get_site_issues', () => {
   });
 
   it('honours pageSize/pageIndex, accepts a bare object, and falls back to the IssueId', async () => {
-    useSite((id) => (id === 'iss11' ? new HttpResponse(null, { status: 500 })
-      : id === 'iss12' ? HttpResponse.json({ IssueId: id }) : HttpResponse.json(issue(id))));
+    useSite((id) =>
+      id === 'iss11'
+        ? new HttpResponse(null, { status: 500 })
+        : id === 'iss12'
+          ? HttpResponse.json({ IssueId: id })
+          : HttpResponse.json(issue(id)),
+    );
     const text = await run('issues_get_site_issues', { pageSize: 5, pageIndex: 2 });
     expect(text).toBe(
       'Found 60 site issues (showing 5):\n\n• Issue 10 (Hardware)\n\n• iss11\n\n• iss12\n\n• Issue 13 (Hardware)\n\n• Issue 14 (Hardware)\n\nPage 3 of 12' +
-      '\n\nNote: 2 of 5 issue names could not be read; those rows show the IssueId.'
+        '\n\nNote: 2 of 5 issue names could not be read; those rows show the IssueId.',
     );
     expect([...detailCalls].sort()).toEqual(['iss10', 'iss11', 'iss12', 'iss13', 'iss14']);
   });
 
   it('fetches nothing for a page past the end', async () => {
     useSite((id) => HttpResponse.json({ Item: issue(id) }));
-    expect(await run('issues_get_site_issues', { pageIndex: 9 })).toBe('Page 10 is past the end: 60 site issues match (3 pages).');
+    expect(await run('issues_get_site_issues', { pageIndex: 9 })).toBe(
+      'Page 10 is past the end: 60 site issues match (3 pages).',
+    );
     expect(detailCalls).toEqual([]);
   });
 
@@ -180,8 +218,11 @@ describe('X3 issues_search_types scope and fields', () => {
     expect(schemaOf('issues_search_types').scope).toMatchObject({ enum: ['Global', 'Site', 'All'] });
     // 'Type 4' matches Type 4 and 40-49; only 42, 45 and 48 are Site.
     const text = await run('issues_search_types', { scope: 'Site', searchText: 'Type 4' });
-    expect(text).toBe('Found 3 issue types (showing 3):\n\n' +
-      ['42', '45', '48'].map((i) => `• Type ${i}\n  Scope: Site | ID: t${i}`).join('\n\n') + '\n\nPage 1 of 1');
+    expect(text).toBe(
+      'Found 3 issue types (showing 3):\n\n' +
+        ['42', '45', '48'].map((i) => `• Type ${i}\n  Scope: Site | ID: t${i}`).join('\n\n') +
+        '\n\nPage 1 of 1',
+    );
   });
 });
 
@@ -200,22 +241,34 @@ describe('X4 issues_search_types category', () => {
 });
 
 describe('X4 classroom and student-device issue lists are paged, not capped at 5', () => {
-  const named = (names: string[]) => names.map((Name, i) => ({ IssueTypeId: `n${i}`, Name, ProductId: 'prod', Scope: 'Global' }));
-  const useNamed = (rows: object[]) => server.use(http.post(`${BASE}/issues/types`, ({ request }) => {
-    const url = new URL(request.url);
-    const p = Number(url.searchParams.get('$p') ?? 0);
-    const s = Number(url.searchParams.get('$s') ?? 20);
-    return HttpResponse.json({ Items: rows.slice(p * s, p * s + s), Paging: { TotalRows: rows.length } });
-  }));
+  const named = (names: string[]) =>
+    names.map((Name, i) => ({ IssueTypeId: `n${i}`, Name, ProductId: 'prod', Scope: 'Global' }));
+  const useNamed = (rows: object[]) =>
+    server.use(
+      http.post(`${BASE}/issues/types`, ({ request }) => {
+        const url = new URL(request.url);
+        const p = Number(url.searchParams.get('$p') ?? 0);
+        const s = Number(url.searchParams.get('$s') ?? 20);
+        return HttpResponse.json({ Items: rows.slice(p * s, p * s + s), Paging: { TotalRows: rows.length } });
+      }),
+    );
 
   it('issues_get_student_devices pages every match (25 by default), grouped by device on the page', async () => {
-    useNamed(named([...Array.from({ length: 27 }, (_, i) => `Chromebook issue ${i}`), 'iPad will not charge', 'Password reset']));
+    useNamed(
+      named([
+        ...Array.from({ length: 27 }, (_, i) => `Chromebook issue ${i}`),
+        'iPad will not charge',
+        'Password reset',
+      ]),
+    );
     const page1 = await run('issues_get_student_devices', {});
-    expect(page1.startsWith('Found 28 student device issue types (showing 25):\n\nChromebook:\n  • Chromebook issue 0\n')).toBe(true);
+    expect(
+      page1.startsWith('Found 28 student device issue types (showing 25):\n\nChromebook:\n  • Chromebook issue 0\n'),
+    ).toBe(true);
     expect(bullets(page1)).toHaveLength(25);
     expect(page1.endsWith('\n\nPage 1 of 2')).toBe(true);
     expect(await run('issues_get_student_devices', { pageIndex: 1 })).toBe(
-      'Found 28 student device issue types (showing 3):\n\nChromebook:\n  • Chromebook issue 25\n  • Chromebook issue 26\n\niPad:\n  • iPad will not charge\n\nPage 2 of 2'
+      'Found 28 student device issue types (showing 3):\n\nChromebook:\n  • Chromebook issue 25\n  • Chromebook issue 26\n\niPad:\n  • iPad will not charge\n\nPage 2 of 2',
     );
   });
 
@@ -223,7 +276,8 @@ describe('X4 classroom and student-device issue lists are paged, not capped at 5
     useNamed(named([...Array.from({ length: 6 }, (_, i) => `Interactive display ${i}`), 'Projector bulb']));
     expect(await run('issues_get_classroom_tech', {})).toBe(
       'Found 7 classroom technology issue types (showing 7):\n\nProjector Issues:\n  • Projector bulb\n\nOther Classroom Issues:\n' +
-      Array.from({ length: 6 }, (_, i) => `  • Interactive display ${i}`).join('\n') + '\n\nPage 1 of 1'
+        Array.from({ length: 6 }, (_, i) => `  • Interactive display ${i}`).join('\n') +
+        '\n\nPage 1 of 1',
     );
   });
 

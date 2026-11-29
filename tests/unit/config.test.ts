@@ -42,25 +42,36 @@ describe('loadSettings', () => {
   });
 
   it('reads every optional setting', () => {
-    const settings = loadSettings({}, {
-      ...base,
-      IIQ_API_TIMEOUT: '5000',
-      IIQ_TICKET_FILTER_MAX_PAGES: '50',
-      IIQ_SITE_ID: 'site-1',
-      IIQ_PRODUCT_ID_TICKETS: 'product-1',
-      DEBUG_API: '1',
-    });
+    const settings = loadSettings(
+      {},
+      {
+        ...base,
+        IIQ_API_TIMEOUT: '5000',
+        IIQ_TICKET_FILTER_MAX_PAGES: '50',
+        IIQ_SITE_ID: 'site-1',
+        IIQ_PRODUCT_ID_TICKETS: 'product-1',
+        DEBUG_API: '1',
+      },
+    );
     expect(settings).toMatchObject({
-      timeoutMs: 5000, ticketFilterMaxPages: 50, siteId: 'site-1', productIdTickets: 'product-1', debugApi: true,
+      timeoutMs: 5000,
+      ticketFilterMaxPages: 50,
+      siteId: 'site-1',
+      productIdTickets: 'product-1',
+      debugApi: true,
     });
   });
 
-  it.each([['', false], ['0', false], ['false', false], ['FALSE', false], ['1', true], ['yes', true]])(
-    'DEBUG_API=%j is %s',
-    (value, on) => {
-      expect(loadSettings({}, { ...base, DEBUG_API: value }).debugApi).toBe(on);
-    },
-  );
+  it.each([
+    ['', false],
+    ['0', false],
+    ['false', false],
+    ['FALSE', false],
+    ['1', true],
+    ['yes', true],
+  ])('DEBUG_API=%j is %s', (value, on) => {
+    expect(loadSettings({}, { ...base, DEBUG_API: value }).debugApi).toBe(on);
+  });
 
   it('accepts a trailing slash and loopback http', () => {
     expect(loadSettings({}, { ...base, IIQ_API_BASE_URL: `${URL_OK}/` }).baseUrl).toBe(`${URL_OK}/`);
@@ -71,7 +82,10 @@ describe('loadSettings', () => {
   it('prefers explicit overrides and ignores undefined ones', () => {
     const other = 'https://other.incidentiq.com/api/v1.0';
     expect(loadSettings({ baseUrl: other, apiKey: 'k2' }, base)).toMatchObject({ baseUrl: other, apiKey: 'k2' });
-    expect(loadSettings({ baseUrl: undefined, apiKey: undefined }, base)).toMatchObject({ baseUrl: URL_OK, apiKey: KEY });
+    expect(loadSettings({ baseUrl: undefined, apiKey: undefined }, base)).toMatchObject({
+      baseUrl: URL_OK,
+      apiKey: KEY,
+    });
   });
 
   it('requires the base URL', () => {
@@ -115,7 +129,9 @@ describe('loadSettings', () => {
   });
 
   it.each(['IIQ_SITE_ID', 'IIQ_PRODUCT_ID_TICKETS'])('rejects %s with a control character', (name) => {
-    expect(failure({ ...base, [name]: 'abc\r\ndef' })).toBe(`${name} contains characters not allowed in an HTTP header`);
+    expect(failure({ ...base, [name]: 'abc\r\ndef' })).toBe(
+      `${name} contains characters not allowed in an HTTP header`,
+    );
     // Codex review: a value of only control characters fails too, instead of silently counting as unset.
     for (const value of ['\n', '\r\n', '\t', 'abc\tdef']) {
       expect(failure({ ...base, [name]: value })).toBe(`${name} contains characters not allowed in an HTTP header`);
@@ -135,8 +151,11 @@ describe('loadSettings', () => {
   });
 
   it('treats empty numeric settings as unset', () => {
-    expect(loadSettings({}, { ...base, IIQ_API_TIMEOUT: '', IIQ_TICKET_FILTER_MAX_PAGES: '' }))
-      .toMatchObject({ timeoutMs: 30000, ticketFilterMaxPages: 5, siteId: undefined });
+    expect(loadSettings({}, { ...base, IIQ_API_TIMEOUT: '', IIQ_TICKET_FILTER_MAX_PAGES: '' })).toMatchObject({
+      timeoutMs: 30000,
+      ticketFilterMaxPages: 5,
+      siteId: undefined,
+    });
   });
 
   // Plan settings table: a header setting that is set must be non-blank, or the selector is silently dropped.

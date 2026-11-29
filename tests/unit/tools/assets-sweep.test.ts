@@ -12,14 +12,14 @@ import { withClient } from '../../helpers/client';
  */
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const run = async (name: string, args: object) => (await withClient(handleAssetTool)(name, args)).content[0].text;
 const bullets = (text: string) => text.split('\n').filter((line) => line.trimStart().startsWith('• '));
-const schemaOf = (name: string) => assetTools.find((tool) => tool.name === name)?.inputSchema.properties as Record<string, any> | undefined;
+const schemaOf = (name: string) =>
+  assetTools.find((tool) => tool.name === name)?.inputSchema.properties as Record<string, any> | undefined;
 
 /** One asset as production sends it: nested names only, AssetTypeName flat. */
 const liveAsset = (i = 0) => ({
@@ -77,7 +77,9 @@ describe('A1 exact lookups read Items[0] and nested names', () => {
 
   it('asset_find_by_serial renders the asset inside the Items envelope', async () => {
     server.use(http.get(`${BASE}/assets/serial/:serial`, () => envelope([liveAsset()])));
-    expect(await run('asset_find_by_serial', { serialNumber: 'SN0' })).toBe(`Asset Found by Serial: SN0\nTag: T-0\n${DETAIL}`);
+    expect(await run('asset_find_by_serial', { serialNumber: 'SN0' })).toBe(
+      `Asset Found by Serial: SN0\nTag: T-0\n${DETAIL}`,
+    );
   });
 
   it('asset_find_by_serial reports an empty Items envelope as not found', async () => {
@@ -94,14 +96,20 @@ describe('A1 exact lookups read Items[0] and nested names', () => {
 describe('A2 tag and serial searches page on the server', () => {
   /** GET search honouring $p/$s with a 20-row default, as live IIQ does. Records each URL. */
   const searchServer = (path: string, total: number, urls: URL[] = []) => {
-    server.use(http.get(`${BASE}/${path}/:pattern`, ({ request }) => {
-      const url = new URL(request.url);
-      urls.push(url);
-      const p = Number(url.searchParams.get('$p') ?? 0);
-      const s = Number(url.searchParams.get('$s') ?? 20);
-      const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => liveAsset(p * s + i));
-      return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: items.length ? total : 0 } });
-    }));
+    server.use(
+      http.get(`${BASE}/${path}/:pattern`, ({ request }) => {
+        const url = new URL(request.url);
+        urls.push(url);
+        const p = Number(url.searchParams.get('$p') ?? 0);
+        const s = Number(url.searchParams.get('$s') ?? 20);
+        const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => liveAsset(p * s + i));
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: items.length,
+          Paging: { TotalRows: items.length ? total : 0 },
+        });
+      }),
+    );
     return urls;
   };
 
@@ -133,7 +141,9 @@ describe('A2 tag and serial searches page on the server', () => {
 
   it('asset_search_by_serial says when nothing matches', async () => {
     searchServer('assets/serial/search', 0);
-    expect(await run('asset_search_by_serial', { serialPattern: 'ZZZ' })).toBe('No assets found matching serial pattern: ZZZ');
+    expect(await run('asset_search_by_serial', { serialPattern: 'ZZZ' })).toBe(
+      'No assets found matching serial pattern: ZZZ',
+    );
   });
 
   it('asset_search_by_tag says when nothing matches', async () => {
@@ -153,10 +163,12 @@ describe('A3 asset_search_advanced room and user filters', () => {
   const bodies: any[] = [];
   const capture = () => {
     bodies.length = 0;
-    server.use(http.post(`${BASE}/assets`, async ({ request }) => {
-      bodies.push(await request.json());
-      return envelope([]);
-    }));
+    server.use(
+      http.post(`${BASE}/assets`, async ({ request }) => {
+        bodies.push(await request.json());
+        return envelope([]);
+      }),
+    );
   };
 
   it('sends roomId as the room facet', async () => {
@@ -185,31 +197,43 @@ describe('A3 asset_search_advanced room and user filters', () => {
 describe('A4 favorites and storage units', () => {
   it('asset_get_favorites uses the /true variant for includeAll', async () => {
     const urls: string[] = [];
-    server.use(http.get(`${BASE}/assets/favorites/*`, ({ request }) => {
-      urls.push(new URL(request.url).pathname);
-      return envelope([]);
-    }));
-    expect(await run('asset_get_favorites', { userId: 'u1', includeAll: true })).toBe('No favorite assets found for this user.');
+    server.use(
+      http.get(`${BASE}/assets/favorites/*`, ({ request }) => {
+        urls.push(new URL(request.url).pathname);
+        return envelope([]);
+      }),
+    );
+    expect(await run('asset_get_favorites', { userId: 'u1', includeAll: true })).toBe(
+      'No favorite assets found for this user.',
+    );
     expect(urls).toEqual(['/api/v1.0/assets/favorites/u1/true']);
   });
 
   it('asset_get_by_storage says when the unit is empty', async () => {
     server.use(http.get(`${BASE}/assets/storageunit/:locationId/:unit`, () => envelope([])));
-    expect(await run('asset_get_by_storage', { locationId: 'loc-1', unitNumber: '12' })).toBe('No assets found in storage unit 12.');
+    expect(await run('asset_get_by_storage', { locationId: 'loc-1', unitNumber: '12' })).toBe(
+      'No assets found in storage unit 12.',
+    );
   });
 });
 
 describe('X2 room, user, favorite and storage lists page on the server', () => {
   /** GET list honouring $p/$s with a 100-row default, as live /assets/rooms does. Records each URL. */
   const pagedServer = (pattern: string, total: number, urls: URL[] = []) => {
-    server.use(http.get(`${BASE}/${pattern}`, ({ request }) => {
-      const url = new URL(request.url);
-      urls.push(url);
-      const p = Number(url.searchParams.get('$p') ?? 0);
-      const s = Number(url.searchParams.get('$s') ?? 100);
-      const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => liveAsset(p * s + i));
-      return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: items.length ? total : 0 } });
-    }));
+    server.use(
+      http.get(`${BASE}/${pattern}`, ({ request }) => {
+        const url = new URL(request.url);
+        urls.push(url);
+        const p = Number(url.searchParams.get('$p') ?? 0);
+        const s = Number(url.searchParams.get('$s') ?? 100);
+        const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => liveAsset(p * s + i));
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: items.length,
+          Paging: { TotalRows: items.length ? total : 0 },
+        });
+      }),
+    );
     return urls;
   };
 
@@ -217,21 +241,29 @@ describe('X2 room, user, favorite and storage lists page on the server', () => {
     ['asset_get_by_room', 'assets/rooms/:roomId', { roomId: 'r1' }, '/api/v1.0/assets/rooms/r1', 'assets in this room'],
     ['asset_get_user_devices', 'assets/for/:userId', { userId: 'u1' }, '/api/v1.0/assets/for/u1', 'assigned devices'],
     ['asset_get_favorites', 'assets/favorites/*', { userId: 'u1' }, '/api/v1.0/assets/favorites/u1', 'favorite assets'],
-    ['asset_get_by_storage', 'assets/storageunit/:locationId/:unit', { locationId: 'loc-1', unitNumber: '12' },
-      '/api/v1.0/assets/storageunit/loc-1/12', 'assets in storage unit 12'],
+    [
+      'asset_get_by_storage',
+      'assets/storageunit/:locationId/:unit',
+      { locationId: 'loc-1', unitNumber: '12' },
+      '/api/v1.0/assets/storageunit/loc-1/12',
+      'assets in storage unit 12',
+    ],
   ];
 
-  it.each(CASES)('%s defaults to 25 rows per page ($p=0, $s=25) and reports the server total', async (tool, pattern, args, path, noun) => {
-    const urls = pagedServer(pattern, 4548);
-    const text = await run(tool, args);
-    expect(urls).toHaveLength(1);
-    expect(urls[0].pathname).toBe(path);
-    expect(urls[0].searchParams.get('$p')).toBe('0');
-    expect(urls[0].searchParams.get('$s')).toBe('25');
-    expect(text.startsWith(`Found 4548 ${noun} (showing 25):\n\n`)).toBe(true);
-    expect(bullets(text)).toHaveLength(25);
-    expect(text.endsWith('\n\nPage 1 of 182')).toBe(true);
-  });
+  it.each(CASES)(
+    '%s defaults to 25 rows per page ($p=0, $s=25) and reports the server total',
+    async (tool, pattern, args, path, noun) => {
+      const urls = pagedServer(pattern, 4548);
+      const text = await run(tool, args);
+      expect(urls).toHaveLength(1);
+      expect(urls[0].pathname).toBe(path);
+      expect(urls[0].searchParams.get('$p')).toBe('0');
+      expect(urls[0].searchParams.get('$s')).toBe('25');
+      expect(text.startsWith(`Found 4548 ${noun} (showing 25):\n\n`)).toBe(true);
+      expect(bullets(text)).toHaveLength(25);
+      expect(text.endsWith('\n\nPage 1 of 182')).toBe(true);
+    },
+  );
 
   it.each(CASES)('%s reaches a later page via pageIndex/pageSize', async (tool, pattern, args, _path, noun) => {
     const urls = pagedServer(pattern, 4548);
@@ -251,14 +283,14 @@ describe('X2 room, user, favorite and storage lists page on the server', () => {
   it('asset_get_by_room renders one page grouped by type, with the page footer', async () => {
     server.use(http.get(`${BASE}/assets/rooms/:roomId`, () => envelope([liveAsset()])));
     expect(await run('asset_get_by_room', { roomId: 'r1' })).toBe(
-      `Found 1 assets in this room (showing 1):\n\nDevices (1):\n\n${ROW}\n\nPage 1 of 1`
+      `Found 1 assets in this room (showing 1):\n\nDevices (1):\n\n${ROW}\n\nPage 1 of 1`,
     );
   });
 
   it('asset_get_user_devices renders nested names with the page footer', async () => {
     server.use(http.get(`${BASE}/assets/for/:userId`, () => envelope([liveAsset()])));
     expect(await run('asset_get_user_devices', { userId: 'u1' })).toBe(
-      `Found 1 assigned devices (showing 1):\n\n${ROW}\n\nPage 1 of 1`
+      `Found 1 assigned devices (showing 1):\n\n${ROW}\n\nPage 1 of 1`,
     );
   });
 
@@ -280,10 +312,12 @@ describe('X4 asset_get_user_devices has no includeInactive /true variant', () =>
 
   it('always reads /assets/for/{userId}, even when includeInactive is passed', async () => {
     const urls: string[] = [];
-    server.use(http.get(`${BASE}/assets/for/*`, ({ request }) => {
-      urls.push(new URL(request.url).pathname);
-      return envelope([]);
-    }));
+    server.use(
+      http.get(`${BASE}/assets/for/*`, ({ request }) => {
+        urls.push(new URL(request.url).pathname);
+        return envelope([]);
+      }),
+    );
     await run('asset_get_user_devices', { userId: 'u1', includeInactive: true });
     expect(urls).toEqual(['/api/v1.0/assets/for/u1']);
   });
@@ -291,13 +325,15 @@ describe('X4 asset_get_user_devices has no includeInactive /true variant', () =>
 
 describe('X4 OnlyShowDeleted flags say IIQ returns only deleted rows', () => {
   it('asset_search_advanced includeDeleted', () => {
-    expect(schemaOf('asset_search_advanced')?.includeDeleted.description)
-      .toBe('Show only deleted assets (sent as OnlyShowDeleted; default: false)');
+    expect(schemaOf('asset_search_advanced')?.includeDeleted.description).toBe(
+      'Show only deleted assets (sent as OnlyShowDeleted; default: false)',
+    );
   });
 
   it('asset_get_inventory_counts includeDeleted', () => {
-    expect(schemaOf('asset_get_inventory_counts')?.includeDeleted.description)
-      .toBe('Count only deleted assets (sent as OnlyShowDeleted; default: false)');
+    expect(schemaOf('asset_get_inventory_counts')?.includeDeleted.description).toBe(
+      'Count only deleted assets (sent as OnlyShowDeleted; default: false)',
+    );
   });
 });
 
@@ -310,7 +346,11 @@ describe('A5 asset_get_spares', () => {
 
 describe('A6 asset_get_inventory_counts', () => {
   /** POST /assets returning TotalRows per filter; POST /assets/count the overall total. */
-  const countServer = (counts: Record<string, number>, total: number, seen: { bodies: any[]; inFlight: number; maxInFlight: number }) => {
+  const countServer = (
+    counts: Record<string, number>,
+    total: number,
+    seen: { bodies: any[]; inFlight: number; maxInFlight: number },
+  ) => {
     server.use(
       http.post(`${BASE}/assets/count`, async ({ request }) => {
         seen.bodies.push({ count: await request.json() });
@@ -348,7 +388,7 @@ describe('A6 asset_get_inventory_counts', () => {
     const seen = fresh();
     countServer({ 'type-devices': 80000, 'type-networking': 700 }, 89718, seen);
     expect(await run('asset_get_inventory_counts', { groupBy: 'type' })).toBe(
-      'Asset Inventory Counts by Type:\n\n  Devices: 80000\n  Networking: 700\n  Other/none: 9018\n\nTotal Assets: 89718'
+      'Asset Inventory Counts by Type:\n\n  Devices: 80000\n  Networking: 700\n  Other/none: 9018\n\nTotal Assets: 89718',
     );
     const devices = seen.bodies.find((b) => b.Filters?.[0]?.Id === 'type-devices');
     expect(devices).toEqual({
@@ -363,7 +403,7 @@ describe('A6 asset_get_inventory_counts', () => {
     const seen = fresh();
     countServer({ 'status-in-service': 50, 'status-broken': 5 }, 55, seen);
     expect(await run('asset_get_inventory_counts', { groupBy: 'status' })).toBe(
-      'Asset Inventory Counts by Status:\n\n  In Service: 50\n  Broken: 5\n\nTotal Assets: 55'
+      'Asset Inventory Counts by Status:\n\n  In Service: 50\n  Broken: 5\n\nTotal Assets: 55',
     );
     expect(seen.bodies.some((b) => b.Filters?.[0]?.Facet === 'assetstatus')).toBe(true);
   });
@@ -374,7 +414,7 @@ describe('A6 asset_get_inventory_counts', () => {
     server.use(http.get(`${BASE}/locations/all`, () => envelope(locations)));
     countServer({ 'loc-0': 30, 'loc-9': 10 }, 40, seen);
     expect(await run('asset_get_inventory_counts', { groupBy: 'location' })).toBe(
-      'Asset Inventory Counts by Location:\n\n  School 0: 30\n  School 9: 10\n\nTotal Assets: 40'
+      'Asset Inventory Counts by Location:\n\n  School 0: 30\n  School 9: 10\n\nTotal Assets: 40',
     );
     expect(seen.bodies.filter((b) => b.Filters?.[0]?.Facet === 'location')).toHaveLength(10);
     expect(seen.maxInFlight).toBeLessThanOrEqual(4);

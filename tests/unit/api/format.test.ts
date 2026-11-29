@@ -3,9 +3,20 @@ import { displayDay, isPresent, segments } from '../../../src/api/format';
 
 describe('isPresent', () => {
   it.each([
-    ['text', true], ['  padded ', true], [0, true], [42, true], [false, true], [true, true],
-    ['', false], ['   ', false], [null, false], [undefined, false], [Number.NaN, false],
-    [Number.POSITIVE_INFINITY, false], [{}, false], [[], false],
+    ['text', true],
+    ['  padded ', true],
+    [0, true],
+    [42, true],
+    [false, true],
+    [true, true],
+    ['', false],
+    ['   ', false],
+    [null, false],
+    [undefined, false],
+    [Number.NaN, false],
+    [Number.POSITIVE_INFINITY, false],
+    [{}, false],
+    [[], false],
   ])('%j -> %s', (value, expected) => {
     expect(isPresent(value)).toBe(expected);
   });

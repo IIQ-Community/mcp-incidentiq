@@ -33,4 +33,3 @@ indent_style = tab
 
 [*.{cmd,bat}]
 end_of_line = crlf
-EDITORCONFIG_EOF < /dev/null

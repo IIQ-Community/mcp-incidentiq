@@ -14,15 +14,17 @@ import { withClient } from '../../helpers/client';
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const userText = async (name: string, args: object) => (await withClient(handleUserTool)(name, args)).content[0].text;
 const assetText = async (name: string, args: object) => (await withClient(handleAssetTool)(name, args)).content[0].text;
 
-const ROLES = ['Agent', 'Faculty', 'Guest', 'No Access', 'Parent / Guardian', 'Staff', 'Student'].map((Name) => ({ RoleId: `role-${Name}`, Name }));
+const ROLES = ['Agent', 'Faculty', 'Guest', 'No Access', 'Parent / Guardian', 'Staff', 'Student'].map((Name) => ({
+  RoleId: `role-${Name}`,
+  Name,
+}));
 const lookups = { roles: 0, types: 0, statuses: 0 };
 const bodies: any[] = [];
 
@@ -34,9 +36,28 @@ beforeEach(() => {
     return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
   };
   server.use(
-    http.get(`${BASE}/sites/roles`, () => { lookups.roles++; return HttpResponse.json({ Items: ROLES, ItemCount: ROLES.length }); }),
-    http.get(`${BASE}/assets/types`, () => { lookups.types++; return HttpResponse.json({ Items: [{ AssetTypeId: 'type-devices', Name: 'Devices' }, { AssetTypeId: 'type-net', Name: 'Networking' }] }); }),
-    http.get(`${BASE}/assets/status/types`, () => { lookups.statuses++; return HttpResponse.json({ Items: [{ AssetStatusTypeId: 'status-in', Name: 'In Service' }, { AssetStatusTypeId: 'status-broken', Name: 'Broken' }] }); }),
+    http.get(`${BASE}/sites/roles`, () => {
+      lookups.roles++;
+      return HttpResponse.json({ Items: ROLES, ItemCount: ROLES.length });
+    }),
+    http.get(`${BASE}/assets/types`, () => {
+      lookups.types++;
+      return HttpResponse.json({
+        Items: [
+          { AssetTypeId: 'type-devices', Name: 'Devices' },
+          { AssetTypeId: 'type-net', Name: 'Networking' },
+        ],
+      });
+    }),
+    http.get(`${BASE}/assets/status/types`, () => {
+      lookups.statuses++;
+      return HttpResponse.json({
+        Items: [
+          { AssetStatusTypeId: 'status-in', Name: 'In Service' },
+          { AssetStatusTypeId: 'status-broken', Name: 'Broken' },
+        ],
+      });
+    }),
     http.post(`${BASE}/users`, capture),
     http.post(`${BASE}/assets`, capture),
   );
@@ -55,13 +76,17 @@ describe('user role filters', () => {
 
   it('reports an unknown role with the district roles', async () => {
     expect(await userText('user_search_advanced', { userType: 'Janitor' })).toBe(
-      'Error: Unknown role "Janitor". Available: Agent, Faculty, Guest, No Access, Parent / Guardian, Staff, Student'
+      'Error: Unknown role "Janitor". Available: Agent, Faculty, Guest, No Access, Parent / Guardian, Staff, Student',
     );
     expect(bodies).toHaveLength(0);
   });
 
   it('does not look roles up when text search ignores the role filter', async () => {
-    server.use(http.get(`${BASE}/users/search/:term`, () => HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } })));
+    server.use(
+      http.get(`${BASE}/users/search/:term`, () =>
+        HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } }),
+      ),
+    );
     await userText('user_search_advanced', { searchText: 'lee', userType: 'Student' });
     expect(lookups.roles).toBe(0);
   });
@@ -73,11 +98,16 @@ describe('user role filters', () => {
 
   it('user_get_staff filters by Staff OR Faculty', async () => {
     await userText('user_get_staff', {});
-    expect(bodies[0].Filters).toEqual([{ Facet: 'role', Id: 'role-Staff' }, { Facet: 'role', Id: 'role-Faculty' }]);
+    expect(bodies[0].Filters).toEqual([
+      { Facet: 'role', Id: 'role-Staff' },
+      { Facet: 'role', Id: 'role-Faculty' },
+    ]);
   });
 
   it('user_get_staff still works in a district without a Faculty role', async () => {
-    server.use(http.get(`${BASE}/sites/roles`, () => HttpResponse.json({ Items: ROLES.filter((r) => r.Name !== 'Faculty') })));
+    server.use(
+      http.get(`${BASE}/sites/roles`, () => HttpResponse.json({ Items: ROLES.filter((r) => r.Name !== 'Faculty') })),
+    );
     await userText('user_get_staff', {});
     expect(bodies[0].Filters).toEqual([{ Facet: 'role', Id: 'role-Staff' }]);
   });
@@ -118,18 +148,24 @@ describe('user type label comes from Role.Name', () => {
 describe('asset type and status filters', () => {
   it('asset_search_advanced resolves type and status names to the ids IIQ filters on', async () => {
     await assetText('asset_search_advanced', { assetType: 'devices', status: 'In service' });
-    expect(bodies[0].Filters).toEqual([{ Facet: 'AssetType', Id: 'type-devices' }, { Facet: 'assetstatus', Id: 'status-in' }]);
+    expect(bodies[0].Filters).toEqual([
+      { Facet: 'AssetType', Id: 'type-devices' },
+      { Facet: 'assetstatus', Id: 'status-in' },
+    ]);
   });
 
   it('passes a GUID through without a lookup', async () => {
     await assetText('asset_search_advanced', { assetType: GUID, status: GUID });
-    expect(bodies[0].Filters).toEqual([{ Facet: 'AssetType', Id: GUID }, { Facet: 'assetstatus', Id: GUID }]);
+    expect(bodies[0].Filters).toEqual([
+      { Facet: 'AssetType', Id: GUID },
+      { Facet: 'assetstatus', Id: GUID },
+    ]);
     expect(lookups.types + lookups.statuses).toBe(0);
   });
 
   it('reports an unknown status with the district statuses', async () => {
     expect(await assetText('asset_search_advanced', { status: 'Active' })).toBe(
-      'Error: Unknown asset status "Active". Available: In Service, Broken'
+      'Error: Unknown asset status "Active". Available: In Service, Broken',
     );
   });
 
@@ -137,16 +173,22 @@ describe('asset type and status filters', () => {
     ['In Service first', ['In Service', 'In Storage']],
     ['In Storage first', ['In Storage', 'In Service']],
   ])('rejects a prefix matching several statuses instead of picking one (%s)', async (_order, names) => {
-    server.use(http.get(`${BASE}/assets/status/types`, () =>
-      HttpResponse.json({ Items: names.map((Name) => ({ AssetStatusTypeId: `status-${Name}`, Name })) })));
+    server.use(
+      http.get(`${BASE}/assets/status/types`, () =>
+        HttpResponse.json({ Items: names.map((Name) => ({ AssetStatusTypeId: `status-${Name}`, Name })) }),
+      ),
+    );
     expect(await assetText('asset_search_advanced', { status: 'in' })).toBe(
-      `Error: Ambiguous asset status "in" matches: ${names.join(', ')}`
+      `Error: Ambiguous asset status "in" matches: ${names.join(', ')}`,
     );
     expect(bodies).toHaveLength(0);
   });
 
   it('location_get_assets resolves an asset type name', async () => {
     await withClient(handleLocationTool)('location_get_assets', { locationId: 'l1', assetType: 'Networking' });
-    expect(bodies[0].Filters).toEqual([{ Facet: 'location', Id: 'l1' }, { Facet: 'AssetType', Id: 'type-net' }]);
+    expect(bodies[0].Filters).toEqual([
+      { Facet: 'location', Id: 'l1' },
+      { Facet: 'AssetType', Id: 'type-net' },
+    ]);
   });
 });

@@ -1,9 +1,5 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
-import {
-  isValidEmail,
-  buildTicketFilters,
-  filterByStatusId,
-} from '../../../src/tools/ticket-search';
+import { describe, it, expect } from 'vitest';
+import { isValidEmail, buildTicketFilters, filterByStatusId } from '../../../src/tools/ticket-search';
 import { Ticket } from '../../../src/types/common';
 
 describe('ticket-search pure helpers', () => {

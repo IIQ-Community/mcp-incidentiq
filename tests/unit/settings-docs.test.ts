@@ -21,7 +21,10 @@ describe('settings documentation', () => {
     const readme = read('README.md');
     const table = readme.slice(readme.indexOf('| Variable | Default | Rule |'));
     const lines = table.split('\n').slice(2);
-    const rows = lines.slice(0, lines.findIndex((line) => !line.startsWith('|')));
+    const rows = lines.slice(
+      0,
+      lines.findIndex((line) => !line.startsWith('|')),
+    );
     const names = rows.map((row) => /^\|\s*`([A-Z0-9_]+)`/.exec(row)?.[1] ?? row);
     expect(sorted(names)).toEqual(sorted(SETTING_NAMES));
     for (const row of rows) expect(row.split('|').filter((cell) => cell.trim()).length, row).toBe(3);

@@ -45,7 +45,7 @@ export const IIQ_LIST_BODY = { OnlyShowDeleted: false, FilterByViewPermission: f
 export async function iiqListAll<T>(
   client: IIQRequester,
   url: string,
-  { pageSize = 1000, maxPages = 10, body }: { pageSize?: number; maxPages?: number; body?: object } = {}
+  { pageSize = 1000, maxPages = 10, body }: { pageSize?: number; maxPages?: number; body?: object } = {},
 ): Promise<{ items: T[]; total: number; truncated: boolean }> {
   const items: T[] = [];
   let total: number | undefined;
@@ -54,7 +54,7 @@ export async function iiqListAll<T>(
     const response = await client.request<PagedListResponse<T>>(
       body
         ? { method: 'POST', url, params: iiqPagingParams(page, pageSize), data: body }
-        : { method: 'GET', url, params: iiqPagingParams(page, pageSize) }
+        : { method: 'GET', url, params: iiqPagingParams(page, pageSize) },
     );
     const pageItems = response?.Items ?? [];
     items.push(...pageItems);
@@ -77,13 +77,26 @@ export function withTruncationNote(truncated: boolean, result: ToolResult): Tool
   return result;
 }
 
+/** One page in the IIQ paginated response shape; `Truncated` is set only when the source list was cut short. */
+export interface IIQPage<T> {
+  Items: T[];
+  ItemCount: number;
+  Paging: { PageIndex: number; PageSize: number; PageCount: number; TotalRows: number };
+  Truncated?: true;
+}
+
 /** Slices a client-side-filtered list into the IIQ paginated response shape. */
-export function iiqPage<T>(rows: T[], pageIndex = 0, pageSize = 20, truncated = false) {
+export function iiqPage<T>(rows: T[], pageIndex = 0, pageSize = 20, truncated = false): IIQPage<T> {
   const items = rows.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize);
   return {
     Items: items,
     ItemCount: items.length,
-    Paging: { PageIndex: pageIndex, PageSize: pageSize, PageCount: Math.ceil(rows.length / pageSize), TotalRows: rows.length },
+    Paging: {
+      PageIndex: pageIndex,
+      PageSize: pageSize,
+      PageCount: Math.ceil(rows.length / pageSize),
+      TotalRows: rows.length,
+    },
     // Set only when the source list was truncated, so TotalRows may undercount.
     ...(truncated ? { Truncated: true } : {}),
   };
@@ -99,7 +112,17 @@ export function iiqPage<T>(rows: T[], pageIndex = 0, pageSize = 20, truncated = 
  * server's match count (`Paging.TotalRows`): rows are not sliced again, and an empty page with a
  * non-zero total is past the end. `renderPage` replaces the default one-row-per-paragraph body.
  */
-export function formatListPage<T>({ rows, pageIndex = 0, pageSize, noun, emptyText, render, renderPage, truncated = false, total }: {
+export function formatListPage<T>({
+  rows,
+  pageIndex = 0,
+  pageSize,
+  noun,
+  emptyText,
+  render,
+  renderPage,
+  truncated = false,
+  total,
+}: {
   rows: T[];
   pageIndex?: number;
   pageSize: number;
@@ -136,7 +159,7 @@ export function matchesText(term: string | undefined, ...fields: Array<string | 
 
 /** Maps `items` through `fn` with at most `limit` calls in flight, keeping input order. */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
+  const results: R[] = Array.from({ length: items.length });
   let next = 0;
   const worker = async () => {
     while (next < items.length) {
@@ -148,7 +171,7 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   return results;
 }
 
-type PagedResponse ={ Items?: unknown[]; ItemCount?: number; Paging?: { TotalRows?: number } } | null | undefined;
+type PagedResponse = { Items?: unknown[]; ItemCount?: number; Paging?: { TotalRows?: number } } | null | undefined;
 
 /**
  * Total matches for a server-paged IIQ list. IIQ usually reports `TotalRows: 0` for an empty page
@@ -158,7 +181,7 @@ type PagedResponse ={ Items?: unknown[]; ItemCount?: number; Paging?: { TotalRow
 export async function iiqServerTotal(
   response: PagedResponse,
   pageIndex: number,
-  readPage: (pageIndex: number) => Promise<PagedResponse>
+  readPage: (pageIndex: number) => Promise<PagedResponse>,
 ): Promise<number> {
   const total = iiqTotalRows(response);
   // Normalised like the request's $p, so a fractional first-page index is not re-read as page 0 (Codex review).
@@ -167,6 +190,8 @@ export async function iiqServerTotal(
 }
 
 /** Total matching rows for a paginated IIQ response: `Paging.TotalRows`, else `ItemCount`, else the page length. `ItemCount` alone is only the current page's count. */
-export function iiqTotalRows(response: { Items?: unknown[]; ItemCount?: number; Paging?: { TotalRows?: number } } | null | undefined): number {
+export function iiqTotalRows(
+  response: { Items?: unknown[]; ItemCount?: number; Paging?: { TotalRows?: number } } | null | undefined,
+): number {
   return response?.Paging?.TotalRows ?? response?.ItemCount ?? response?.Items?.length ?? 0;
 }

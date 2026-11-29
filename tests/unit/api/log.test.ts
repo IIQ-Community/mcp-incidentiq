@@ -75,17 +75,19 @@ describe('redactPath', () => {
       }
     }
     // The base path and the refused /services root are not request paths.
-    const missing = [...found].filter((t) => !['/api/v1.0', '/api/v1.0/', '/services'].includes(t))
+    const missing = [...found]
+      .filter((t) => !['/api/v1.0', '/api/v1.0/', '/services'].includes(t))
       .filter((t) => !ROUTE_TEMPLATES.includes(t));
     expect(missing).toEqual([]);
   });
 });
 
 describe('client logging', () => {
-  const errors = () => (console.error as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c.map(String).join(' '));
+  const errors = () =>
+    (console.error as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c.map(String).join(' '));
   let logSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeAll(() => server.listen());
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
   beforeEach(() => {
     (console.error as unknown as ReturnType<typeof vi.fn>).mockClear();
     logSpy = vi.spyOn(console, 'log');
@@ -130,9 +132,14 @@ describe('client logging', () => {
   });
 
   it.each([404, 500])('logs a %s response by status only, never its body or status text', async (status) => {
-    server.use(http.all(`${BASE}/*`, () => HttpResponse.json(
-      { Message: `Record for ${STUDENT}`, Student: STUDENT }, { status, statusText: `Bad ${STUDENT}` },
-    )));
+    server.use(
+      http.all(`${BASE}/*`, () =>
+        HttpResponse.json(
+          { Message: `Record for ${STUDENT}`, Student: STUDENT },
+          { status, statusText: `Bad ${STUDENT}` },
+        ),
+      ),
+    );
     const client = new IncidentIQClient(BASE, KEY);
     await expect(client.request({ method: 'GET', url: `/users/${GUID}` })).rejects.toBeDefined();
     expect(errors()).toEqual(['[IIQ API] GET /users/{value}', `[IIQ API] Error ${status}`]);

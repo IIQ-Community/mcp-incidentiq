@@ -23,10 +23,18 @@ import { RECORD_LOOKUPS } from '../../src/tools/metadata';
  * proving the second layer: pathSegment() and the handlers' own ID checks.
  */
 const MODULES = {
-  analytics_: handleAnalyticsTool, asset_: handleAssetTool, customfield_: handleCustomFieldTool,
-  issues_: handleIssuesTool, location_: handleLocationTool, notification_: handleNotificationTool,
-  parts_: handlePartsTool, purchaseorder_: handlePurchaseOrderTool, sla_: handleSlaTool, team_: handleTeamTool,
-  ticket_: handleTicketTool, user_: handleUserTool,
+  analytics_: handleAnalyticsTool,
+  asset_: handleAssetTool,
+  customfield_: handleCustomFieldTool,
+  issues_: handleIssuesTool,
+  location_: handleLocationTool,
+  notification_: handleNotificationTool,
+  parts_: handlePartsTool,
+  purchaseorder_: handlePurchaseOrderTool,
+  sla_: handleSlaTool,
+  team_: handleTeamTool,
+  ticket_: handleTicketTool,
+  user_: handleUserTool,
 };
 function moduleCall(name: string, args: Record<string, unknown>) {
   const [, handler] = Object.entries(MODULES).find(([prefix]) => name.startsWith(prefix))!;
@@ -35,7 +43,7 @@ function moduleCall(name: string, args: Record<string, unknown>) {
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -57,7 +65,7 @@ describe('tool router', () => {
     const unhandled: string[] = [];
     for (const tool of router.listTools()) {
       const required = (tool.inputSchema.required as string[] | undefined) ?? [];
-      const args = Object.fromEntries(required.map((key) => [key, '0f8fad5b-d9cb-469f-a165-70867728950e']));
+      const args = Object.fromEntries(required.map((key) => [key, TICKET]));
       const text = (await router.callTool(tool.name, args)).content[0]?.text ?? '';
       if (/unknown\b.*\btool/i.test(text)) unhandled.push(tool.name);
     }
@@ -66,18 +74,46 @@ describe('tool router', () => {
 
   it('no longer advertises tools IIQ cannot back (no endpoint, writes, duplicates, canned text)', () => {
     const removed = [
-      'user_get_parents', 'user_get_permissions', 'user_get_groups', 'user_get_user_groups',
+      'user_get_parents',
+      'user_get_permissions',
+      'user_get_groups',
+      'user_get_user_groups',
       'asset_toggle_favorite',
-      'location_get_campuses', 'location_get_hierarchy', 'location_get_available_rooms', 'location_get_children',
-      'location_get_users', 'location_get_tickets',
-      'parts_get_order_details', 'parts_get_pending_orders', 'parts_get_compatible', 'parts_get_ticket_parts',
-      'parts_get_common_repairs', 'parts_get_repair_costs', 'parts_get_by_location', 'parts_record_usage', 'parts_transfer',
-      'issues_get_categories', 'issues_get_category_hierarchy', 'issues_get_common_categories', 'issues_get_priorities',
-      'issues_get_priority_sla', 'issues_get_chromebook_issues', 'issues_get_network_issues', 'issues_get_parent_portal',
-      'issues_get_templates', 'issues_get_by_building', 'issues_get_recurring', 'issues_get_seasonal',
-      'issues_get_common_issues', 'issues_find_by_keyword',
-      'customfield_get_location_values', 'customfield_get_device_fields', 'customfield_get_compliance_fields',
-      'customfield_validate_value', 'customfield_get_by_entity', 'customfield_search_values',
+      'location_get_campuses',
+      'location_get_hierarchy',
+      'location_get_available_rooms',
+      'location_get_children',
+      'location_get_users',
+      'location_get_tickets',
+      'parts_get_order_details',
+      'parts_get_pending_orders',
+      'parts_get_compatible',
+      'parts_get_ticket_parts',
+      'parts_get_common_repairs',
+      'parts_get_repair_costs',
+      'parts_get_by_location',
+      'parts_record_usage',
+      'parts_transfer',
+      'issues_get_categories',
+      'issues_get_category_hierarchy',
+      'issues_get_common_categories',
+      'issues_get_priorities',
+      'issues_get_priority_sla',
+      'issues_get_chromebook_issues',
+      'issues_get_network_issues',
+      'issues_get_parent_portal',
+      'issues_get_templates',
+      'issues_get_by_building',
+      'issues_get_recurring',
+      'issues_get_seasonal',
+      'issues_get_common_issues',
+      'issues_find_by_keyword',
+      'customfield_get_location_values',
+      'customfield_get_device_fields',
+      'customfield_get_compliance_fields',
+      'customfield_validate_value',
+      'customfield_get_by_entity',
+      'customfield_search_values',
     ];
     const names = new Set(router.listTools().map((tool) => tool.name));
     expect(removed).toHaveLength(40);
@@ -86,10 +122,21 @@ describe('tool router', () => {
 
   it('advertises the tools implemented for #98', () => {
     const added = [
-      'user_search_agents', 'asset_search_by_serial', 'asset_get_favorites', 'asset_get_by_storage',
-      'location_get_room_details', 'parts_get_details', 'parts_check_stock', 'parts_get_supplier_details',
-      'parts_get_ipad_parts', 'issues_get_type_details', 'customfield_get_details', 'customfield_get_type_details',
-      'customfield_get_asset_values', 'customfield_get_user_values', 'customfield_get_options',
+      'user_search_agents',
+      'asset_search_by_serial',
+      'asset_get_favorites',
+      'asset_get_by_storage',
+      'location_get_room_details',
+      'parts_get_details',
+      'parts_check_stock',
+      'parts_get_supplier_details',
+      'parts_get_ipad_parts',
+      'issues_get_type_details',
+      'customfield_get_details',
+      'customfield_get_type_details',
+      'customfield_get_asset_values',
+      'customfield_get_user_values',
+      'customfield_get_options',
     ];
     const names = new Set(router.listTools().map((tool) => tool.name));
     expect(added.filter((name) => !names.has(name))).toEqual([]);
@@ -100,11 +147,22 @@ describe('tool router', () => {
 
   // #118: these routes return an empty 404 in production (the same as a made-up URL).
   const REMOVED_118 = [
-    'team_get_agents', 'team_get_tickets', 'team_get_locations', 'team_get_categories', 'team_get_stats',
-    'purchaseorder_get_pending', 'purchaseorder_get_approved', 'purchaseorder_get_completed',
-    'purchaseorder_get_statuses', 'purchaseorder_get_types', 'purchaseorder_get_summary',
-    'purchaseorder_get_items', 'purchaseorder_get_parts', 'purchaseorder_get_supplier',
-    'purchaseorder_get_attachments', 'purchaseorder_get_history',
+    'team_get_agents',
+    'team_get_tickets',
+    'team_get_locations',
+    'team_get_categories',
+    'team_get_stats',
+    'purchaseorder_get_pending',
+    'purchaseorder_get_approved',
+    'purchaseorder_get_completed',
+    'purchaseorder_get_statuses',
+    'purchaseorder_get_types',
+    'purchaseorder_get_summary',
+    'purchaseorder_get_items',
+    'purchaseorder_get_parts',
+    'purchaseorder_get_supplier',
+    'purchaseorder_get_attachments',
+    'purchaseorder_get_history',
   ];
 
   it('no longer advertises the 16 team/PO tools IIQ has no route for (#118)', () => {
@@ -115,10 +173,12 @@ describe('tool router', () => {
 
   it.each(REMOVED_118)('%s is unknown to its module and calls nothing', async (name) => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Items: [] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Items: [] });
+      }),
+    );
     const text = (await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET })).content[0]?.text ?? '';
     const module = name.startsWith('team_') ? 'team' : 'purchase order';
     const result = await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET });
@@ -131,22 +191,31 @@ describe('tool router', () => {
     const tool = router.listTools().find((t) => t.name === 'purchaseorder_get_all')!;
     expect(Object.keys((tool.inputSchema.properties ?? {}) as object)).not.toContain('status');
     const requests: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      requests.push(`${request.method} ${new URL(request.url).pathname}`);
-      return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        requests.push(`${request.method} ${new URL(request.url).pathname}`);
+        return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+      }),
+    );
     await router.callTool('purchaseorder_get_all', { status: 'pending' });
     expect(requests).toEqual(['GET /api/v1.0/purchaseorders']);
   });
 
   it('advertises the 6 analytics tools IIQ backs and none of the 5 it cannot (#112)', () => {
     const present = [
-      'analytics_asset_audit_coverage', 'analytics_asset_audit_status', 'analytics_asset_verification_location',
-      'analytics_asset_verification_type', 'analytics_list_reports', 'analytics_get_report',
+      'analytics_asset_audit_coverage',
+      'analytics_asset_audit_status',
+      'analytics_asset_verification_location',
+      'analytics_asset_verification_type',
+      'analytics_list_reports',
+      'analytics_get_report',
     ];
     const removed = [
-      'analytics_asset_audit_by_policy', 'analytics_asset_audit_by_schedule', 'analytics_dashboard_summary',
-      'analytics_get_report_elements', 'analytics_get_report_queries',
+      'analytics_asset_audit_by_policy',
+      'analytics_asset_audit_by_schedule',
+      'analytics_dashboard_summary',
+      'analytics_get_report_elements',
+      'analytics_get_report_queries',
     ];
     const names = new Set(router.listTools().map((tool) => tool.name));
     expect(present.filter((name) => !names.has(name))).toEqual([]);
@@ -155,10 +224,12 @@ describe('tool router', () => {
 
   it('analytics_get_report rejects a traversal id without calling IIQ', async () => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
+      }),
+    );
     const text = (await moduleCall('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be a report GUID/);
@@ -184,10 +255,12 @@ describe('tool router', () => {
     ['customfield_get_ticket_values', { ticketId: '../users/me' }],
   ])('%s encodes its id as one path segment (no ../ traversal)', async (name, args) => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return new HttpResponse(null, { status: 404 });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return new HttpResponse(null, { status: 404 });
+      }),
+    );
     await moduleCall(name, args);
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.filter((p) => p.endsWith('/users/me'))).toEqual([]);
@@ -209,10 +282,12 @@ describe('tool router', () => {
     ['customfield_get_asset_values', { assetId: '.' }],
   ])('%s rejects a dot-only id without calling IIQ', async (name, args) => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [{ Name: 'leaked' }] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [{ Name: 'leaked' }] });
+      }),
+    );
     const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be an ID/);
@@ -234,10 +309,12 @@ describe('tool router', () => {
     ['notification_mark_read', { notification_id: '..' }],
   ])('%s rejects a dot-only path value %j without calling IIQ', async (name, args) => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
+      }),
+    );
     const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/^Error: .*path segment/);
@@ -257,12 +334,16 @@ describe('tool router', () => {
     ['notification_mark_read', { notification_id: '..' }, 'notification_id must be a GUID'],
   ])('router rejects %s %j before any request', async (name, args, issue) => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
+      }),
+    );
     const result = await router.callTool(name, args);
-    expect(result.content[0].text).toMatch(new RegExp(`^Error: Invalid arguments for ${name}: .*${issue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    expect(result.content[0].text).toMatch(
+      new RegExp(`^Error: Invalid arguments for ${name}: .*${issue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+    );
     expect(result.isError).toBe(true);
     expect(paths).toEqual([]);
   });
@@ -270,10 +351,12 @@ describe('tool router', () => {
   // Codex review: an overflowing JSON page index (1e400 -> Infinity) is refused with zero requests.
   it('router refuses a non-finite pageIndex before any request', async () => {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Items: [] });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Items: [] });
+      }),
+    );
     const result = await router.callTool('ticket_search', JSON.parse('{"pageIndex": 1e400}'));
     expect(result.content[0].text).toBe('Error: Invalid arguments for ticket_search: pageIndex must be number');
     expect(result.isError).toBe(true);
@@ -281,32 +364,39 @@ describe('tool router', () => {
   });
 
   // Non-GUID path values (asset tags) still pass validation; pathSegment() stops the dot-only ones.
-  it.each([['asset_find_by_tag', { assetTag: '..' }], ['asset_search_by_tag', { tagPattern: '.' }]])(
-    'router still refuses a dot-only %s value without a request',
-    async (name, args) => {
-      const paths: string[] = [];
-      server.use(http.all(`${BASE}/*`, ({ request }) => {
+  it.each([
+    ['asset_find_by_tag', { assetTag: '..' }],
+    ['asset_search_by_tag', { tagPattern: '.' }],
+  ])('router still refuses a dot-only %s value without a request', async (name, args) => {
+    const paths: string[] = [];
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ Items: [] });
-      }));
-      const result = await router.callTool(name, args);
-      expect(result.isError).toBe(true);
-      expect(paths).toEqual([]);
-    },
-  );
+      }),
+    );
+    const result = await router.callTool(name, args);
+    expect(result.isError).toBe(true);
+    expect(paths).toEqual([]);
+  });
 
   it.each([
-    ['notification_query', 'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}'],
+    [
+      'notification_query',
+      'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}',
+    ],
     ['notification_get_unread', 'GET /api/v1.0/notifications/unread?$p=0&$s=20'],
     ['notification_get_unarchived', 'GET /api/v1.0/notifications/unarchived?$p=0&$s=20'],
   ])('%s with undefined args sends the first 20-row page', async (name, expected) => {
     const requests: string[] = [];
-    server.use(http.all(`${BASE}/*`, async ({ request }) => {
-      const url = new URL(request.url);
-      const body = request.method === 'POST' ? ` ${JSON.stringify(await request.json())}` : '';
-      requests.push(`${request.method} ${url.pathname}${decodeURIComponent(url.search)}${body}`);
-      return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, async ({ request }) => {
+        const url = new URL(request.url);
+        const body = request.method === 'POST' ? ` ${JSON.stringify(await request.json())}` : '';
+        requests.push(`${request.method} ${url.pathname}${decodeURIComponent(url.search)}${body}`);
+        return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
+      }),
+    );
     await router.callTool(name, undefined as unknown as Record<string, unknown>);
     expect(requests).toEqual([expected]);
   });
@@ -323,8 +413,12 @@ describe('tool router', () => {
   it('passes an MCP {content} result through without re-encoding it', async () => {
     server.use(
       http.get(`${BASE}/parts`, () =>
-        HttpResponse.json({ Items: [], ItemCount: 0, Paging: { PageIndex: 0, PageCount: 0, PageSize: 50, TotalRows: 0 } })
-      )
+        HttpResponse.json({
+          Items: [],
+          ItemCount: 0,
+          Paging: { PageIndex: 0, PageCount: 0, PageSize: 50, TotalRows: 0 },
+        }),
+      ),
     );
     const result = await router.callTool('parts_get_all', {});
     expect(result.content).toEqual([{ type: 'text', text: 'No parts found in inventory.' }]);
@@ -384,16 +478,24 @@ describe('isError', () => {
   it('pins the record lookups allowed a clean 404', () => {
     expect(RECORD_LOOKUPS).toEqual(RECORD_LOOKUP_ARGS);
   });
-  const NONE_ON_404 = new Set(['asset_find_by_tag', 'asset_search_by_tag', 'asset_find_by_serial', 'asset_search_by_serial', 'asset_get_spares']);
+  const NONE_ON_404 = new Set([
+    'asset_find_by_tag',
+    'asset_search_by_tag',
+    'asset_find_by_serial',
+    'asset_search_by_serial',
+    'asset_get_spares',
+  ]);
 
   it.each([500, 404, 401])('flags every failed IIQ answer for every tool when IIQ answers %s', async (status) => {
     let requests = 0;
     let lastPath = '';
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      requests++;
-      lastPath = new URL(request.url).pathname;
-      return HttpResponse.json({ Message: 'nope' }, { status });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        requests++;
+        lastPath = new URL(request.url).pathname;
+        return HttpResponse.json({ Message: 'nope' }, { status });
+      }),
+    );
     const wrong: string[] = [];
     const noRequest: string[] = [];
     let failures = 0;
@@ -409,15 +511,17 @@ describe('isError', () => {
       // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
       // A clean 404 answer is allowed only for a pinned record lookup whose own record request failed.
       const lookup = RECORD_LOOKUP_ARGS[tool.name];
-      const ownRecord = lookup !== undefined
-        && lastPath.toLowerCase() === `/api/v1.0/${lookup.path}${String(argsFor(tool)[lookup.arg])}`.toLowerCase();
+      const ownRecord =
+        lookup !== undefined &&
+        lastPath.toLowerCase() === `/api/v1.0/${lookup.path}${String(argsFor(tool)[lookup.arg])}`.toLowerCase();
       const namesRecord = ownRecord || NONE_ON_404.has(tool.name);
       const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
       if (result.isError === true) failures++;
       if (mustFail ? result.isError !== true : result.isError === true && !FAILURE_TEXT.test(text)) {
         wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
       }
-      if (result.isError !== true && FAILURE_TEXT.test(text)) wrong.push(`${tool.name} (unflagged): ${text.slice(0, 60)}`);
+      if (result.isError !== true && FAILURE_TEXT.test(text))
+        wrong.push(`${tool.name} (unflagged): ${text.slice(0, 60)}`);
     }
     expect(wrong).toEqual([]);
     expect(noRequest).toEqual([]);
@@ -430,19 +534,43 @@ describe('isError', () => {
   it.each([
     ['parts_search with a supplier filter (GET /parts)', 'parts_search', { supplierId: GUID }, () => true],
     ['location_get_assets (POST /assets)', 'location_get_assets', { locationId: GUID }, () => true],
-    ['customfield_get_ticket_values when only the follow-up types request fails', 'customfield_get_ticket_values',
-      { ticketId: GUID }, (path: string) => path.endsWith('/custom-fields/types')],
-    ['customfield_get_ticket_values when the values collection fails', 'customfield_get_ticket_values',
-      { ticketId: GUID }, (path: string) => path.includes('/values/')],
-    ['customfield_get_options when the field loads but its type request fails', 'customfield_get_options',
-      { fieldId: GUID }, (path: string) => path.includes('/custom-fields/types/')],
-    ['customfield_get_options when the field and its type share one ID', 'customfield_get_options',
-      { fieldId: TYPE_GUID }, (path: string) => path.includes('/custom-fields/types/')],
+    [
+      'customfield_get_ticket_values when only the follow-up types request fails',
+      'customfield_get_ticket_values',
+      { ticketId: GUID },
+      (path: string) => path.endsWith('/custom-fields/types'),
+    ],
+    [
+      'customfield_get_ticket_values when the values collection fails',
+      'customfield_get_ticket_values',
+      { ticketId: GUID },
+      (path: string) => path.includes('/values/'),
+    ],
+    [
+      'customfield_get_options when the field loads but its type request fails',
+      'customfield_get_options',
+      { fieldId: GUID },
+      (path: string) => path.includes('/custom-fields/types/'),
+    ],
+    [
+      'customfield_get_options when the field and its type share one ID',
+      'customfield_get_options',
+      { fieldId: TYPE_GUID },
+      (path: string) => path.includes('/custom-fields/types/'),
+    ],
   ])('flags a 404 on %s', async (_label, name, args, fails) => {
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      const path = new URL(request.url).pathname;
-      return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Item: { CustomFieldId: GUID, CustomFieldTypeId: TYPE_GUID, Name: 'Field' }, Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        const path = new URL(request.url).pathname;
+        return fails(path)
+          ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+          : HttpResponse.json({
+              Item: { CustomFieldId: GUID, CustomFieldTypeId: TYPE_GUID, Name: 'Field' },
+              Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }],
+              ItemCount: 1,
+            });
+      }),
+    );
     const result = await router.callTool(name, args);
     expect(result.isError, result.content[0].text).toBe(true);
   });
@@ -450,7 +578,10 @@ describe('isError', () => {
   // Codex review: a 404 that came after a redirect says nothing about the record, so it is flagged.
   it('flags a 404 reached through a redirect', async () => {
     server.use(
-      http.get(`${BASE}/custom-fields/${GUID}`, () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })),
+      http.get(
+        `${BASE}/custom-fields/${GUID}`,
+        () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } }),
+      ),
       http.get(`${BASE}/elsewhere`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })),
     );
     const result = await router.callTool('customfield_get_details', { fieldId: GUID });
@@ -458,10 +589,13 @@ describe('isError', () => {
   });
 
   it.each([...NONE_ON_404])('flags a 404 reached through a redirect for %s', async (toolName) => {
-    server.use(http.all(`${BASE}/*`, ({ request }) =>
-      new URL(request.url).pathname.endsWith('/elsewhere')
-        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
-        : new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) =>
+        new URL(request.url).pathname.endsWith('/elsewhere')
+          ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+          : new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } }),
+      ),
+    );
     const tool = router.listTools().find((t) => t.name === toolName);
     const required = (tool?.inputSchema.required as string[] | undefined) ?? [];
     const result = await router.callTool(toolName, Object.fromEntries(required.map((key) => [key, 'TAG123'])));
@@ -474,13 +608,15 @@ describe('isError', () => {
     ['asset_search_by_serial', 'serialPattern', 'serial/search'],
   ])('flags %s when the page-zero total lookup fails', async (toolName, arg, path) => {
     const pages: string[] = [];
-    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
-      const page = new URL(request.url).searchParams.get('$p') ?? '';
-      pages.push(page);
-      return page === '0'
-        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
-        : HttpResponse.json({ Items: [] });
-    }));
+    server.use(
+      http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+        const page = new URL(request.url).searchParams.get('$p') ?? '';
+        pages.push(page);
+        return page === '0'
+          ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+          : HttpResponse.json({ Items: [] });
+      }),
+    );
     const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 2 });
     expect(pages).toEqual(['2', '0']);
     expect(result.isError).toBe(true);
@@ -493,10 +629,14 @@ describe('isError', () => {
   ])('%s reads a fractional first page once and answers it cleanly', async (toolName, arg, path) => {
     const pages: string[] = [];
     let calls = 0;
-    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
-      pages.push(new URL(request.url).searchParams.get('$p') ?? '');
-      return calls++ === 0 ? HttpResponse.json({ Items: [] }) : HttpResponse.json({ Message: 'nope' }, { status: 404 });
-    }));
+    server.use(
+      http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+        pages.push(new URL(request.url).searchParams.get('$p') ?? '');
+        return calls++ === 0
+          ? HttpResponse.json({ Items: [] })
+          : HttpResponse.json({ Message: 'nope' }, { status: 404 });
+      }),
+    );
     const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 0.5 });
     expect(pages).toEqual(['0']);
     expect(result.isError).toBeUndefined();
@@ -505,10 +645,12 @@ describe('isError', () => {
   // Codex review: location_get_assets sends its paging in the POST body, rounded like every other request.
   it('location_get_assets sends whole-number paging and reads an empty first page once', async () => {
     const bodies: unknown[] = [];
-    server.use(http.post(`${BASE}/assets`, async ({ request }) => {
-      bodies.push(((await request.json()) as { Paging?: unknown }).Paging);
-      return HttpResponse.json({ Items: [] });
-    }));
+    server.use(
+      http.post(`${BASE}/assets`, async ({ request }) => {
+        bodies.push(((await request.json()) as { Paging?: unknown }).Paging);
+        return HttpResponse.json({ Items: [] });
+      }),
+    );
     const result = await router.callTool('location_get_assets', { locationId: GUID, pageIndex: 0.5, pageSize: 2.8 });
     expect(bodies).toEqual([{ PageIndex: 0, PageSize: 2 }]);
     expect(result).toEqual({ content: [{ type: 'text', text: 'No assets found at this location.' }] });
@@ -529,7 +671,9 @@ describe('isError', () => {
   });
 
   it('flags a router-level throw', async () => {
-    const injected = createToolRouter({ request: vi.fn().mockRejectedValue(new Error('boom')) } as unknown as IncidentIQClient);
+    const injected = createToolRouter({
+      request: vi.fn().mockRejectedValue(new Error('boom')),
+    } as unknown as IncidentIQClient);
     const result = await injected.callTool('analytics_asset_verification_type', {});
     expect(result.content[0].text).toBe('Error: boom');
     expect(result.isError).toBe(true);

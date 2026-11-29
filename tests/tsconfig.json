@@ -2,11 +2,20 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "rootDir": "..",
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["**/*.ts", "../src/**/*.ts"],
-  "exclude": ["e2e"]
+  "include": [
+    "**/*.ts",
+    "../src/**/*.ts"
+  ],
+  "exclude": [
+    "e2e"
+  ]
 }

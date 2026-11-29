@@ -1,4 +1,15 @@
-/.yarn/**            linguist-vendored
-/.yarn/releases/*    binary
-/.yarn/plugins/**/*  binary
-/.pnp.*              binary linguist-generated
+# Line endings: LF everywhere except Windows batch files (matches .editorconfig).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+
+# Generated lockfile: no textual diffs, collapsed on GitHub
+package-lock.json -diff linguist-generated

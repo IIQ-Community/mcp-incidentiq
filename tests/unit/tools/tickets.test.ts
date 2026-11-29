@@ -1,18 +1,18 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { handleTicketTool, ticketTools } from '../../../src/tools/tickets';
 import { testClient } from '../../helpers/client';
 import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Ticket Tools', () => {
   describe('Tool Definitions', () => {
     it('should define all expected ticket tools', () => {
-      const toolNames = ticketTools.map(t => t.name);
-      
+      const toolNames = ticketTools.map((t) => t.name);
+
       // Should have all ticket tools available
       expect(toolNames).toContain('ticket_get_wizards');
       expect(toolNames).toContain('ticket_get_wizards_by_site');
@@ -23,8 +23,8 @@ describe('Ticket Tools', () => {
     });
 
     it('should have proper input schemas', () => {
-      const wizardsBySite = ticketTools.find(t => t.name === 'ticket_get_wizards_by_site');
-      
+      const wizardsBySite = ticketTools.find((t) => t.name === 'ticket_get_wizards_by_site');
+
       expect(wizardsBySite?.inputSchema.properties).toHaveProperty('siteId');
       expect(wizardsBySite?.inputSchema.required).toContain('siteId');
     });
@@ -44,7 +44,7 @@ describe('Ticket Tools', () => {
       it('should handle empty wizard list', async () => {
         // Mock handler will return empty array if specific query param is passed
         const result = await handleTicketTool('ticket_get_wizards', { empty: true }, testClient());
-        
+
         // The actual result depends on the mock handler
         expect(result.content[0].type).toBe('text');
       });
@@ -52,9 +52,13 @@ describe('Ticket Tools', () => {
 
     describe('ticket_get_wizards_by_site', () => {
       it('should retrieve wizards for a specific site', async () => {
-        const result = await handleTicketTool('ticket_get_wizards_by_site', {
-          siteId: 'site-1'
-        }, testClient());
+        const result = await handleTicketTool(
+          'ticket_get_wizards_by_site',
+          {
+            siteId: 'site-1',
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
         expect(result.content[0].text).toContain('Ticket Wizards for Site');
@@ -62,9 +66,13 @@ describe('Ticket Tools', () => {
       });
 
       it('should handle invalid site ID', async () => {
-        const result = await handleTicketTool('ticket_get_wizards_by_site', {
-          siteId: 'invalid-site'
-        }, testClient());
+        const result = await handleTicketTool(
+          'ticket_get_wizards_by_site',
+          {
+            siteId: 'invalid-site',
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
         // Either shows no wizards or error message
@@ -89,9 +97,11 @@ describe('Ticket Tools', () => {
           http.get('https://test.incidentiq.com/api/v1.0/tickets/statuses', () =>
             HttpResponse.json({
               ItemCount: 1,
-              Items: [{ TicketStatusTypeId: 'st-guid-1', StatusName: 'Open', StepName: 'Awaiting Agent', IsClosed: false }],
-            })
-          )
+              Items: [
+                { TicketStatusTypeId: 'st-guid-1', StatusName: 'Open', StepName: 'Awaiting Agent', IsClosed: false },
+              ],
+            }),
+          ),
         );
         const text = (await handleTicketTool('ticket_get_statuses', {}, testClient())).content[0].text as string;
         expect(text).toContain('Awaiting Agent (Open)');
@@ -141,8 +151,7 @@ describe('Ticket Tools', () => {
 
       it('reads the ticket from the Item envelope and maps nested fields', async () => {
         server.use(
-          http.get('https://test.incidentiq.com/api/v1.0/tickets/:ticketId', () =>
-            HttpResponse.json(realEnvelope)),
+          http.get('https://test.incidentiq.com/api/v1.0/tickets/:ticketId', () => HttpResponse.json(realEnvelope)),
         );
 
         const text = (await handleTicketTool('ticket_get', { ticketId }, testClient())).content[0].text;
@@ -167,7 +176,8 @@ describe('Ticket Tools', () => {
           http.get('https://test.incidentiq.com/api/v1.0/tickets/:ticketId', () =>
             HttpResponse.json({
               Item: { TicketId: ticketId, TicketNumber: '7', Subject: 'Bare ticket', CreatedDate: '2026-11-01' },
-            })),
+            }),
+          ),
         );
 
         const text = (await handleTicketTool('ticket_get', { ticketId }, testClient())).content[0].text;
@@ -183,7 +193,8 @@ describe('Ticket Tools', () => {
       it('reports not found when the envelope has no Item', async () => {
         server.use(
           http.get('https://test.incidentiq.com/api/v1.0/tickets/:ticketId', () =>
-            HttpResponse.json({ StatusCode: 200, Item: null })),
+            HttpResponse.json({ StatusCode: 200, Item: null }),
+          ),
         );
 
         const text = (await handleTicketTool('ticket_get', { ticketId }, testClient())).content[0].text;
@@ -203,9 +214,13 @@ describe('Ticket Tools', () => {
       it('should handle API errors gracefully', async () => {
         // This would need a mock handler that throws an error
         // The implementation should catch and return a friendly error message
-        const result = await handleTicketTool('ticket_get_wizards', {
-          triggerError: true // Special flag for mock to trigger error
-        }, testClient());
+        const result = await handleTicketTool(
+          'ticket_get_wizards',
+          {
+            triggerError: true, // Special flag for mock to trigger error
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
         // Should handle error gracefully
@@ -231,19 +246,19 @@ describe('ticket_search facet filtering', () => {
 
   it('combines status + agent (AND across facets), filters status client-side, never sends status server-side', async () => {
     let capturedFilters: Array<{ Facet: string; Id: string }> | undefined;
-    const dataset = [
-      mkTicket('1', 's1', 'agent-1'),
-      mkTicket('2', 's2', 'agent-1'),
-      mkTicket('3', 's1', 'agent-9'),
-    ];
+    const dataset = [mkTicket('1', 's1', 'agent-1'), mkTicket('2', 's2', 'agent-1'), mkTicket('3', 's1', 'agent-9')];
     server.use(
       http.post(`${BASE}/tickets`, async ({ request }) => {
         const body = (await request.json()) as { Filters?: Array<{ Facet: string; Id: string }> };
         capturedFilters = body.Filters;
         const agentIds = (body.Filters ?? []).filter((f) => f.Facet === 'agent').map((f) => f.Id);
         const items = dataset.filter((t) => agentIds.length === 0 || agentIds.includes(t.AssignedToId));
-        return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 } });
-      })
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: items.length,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
+        });
+      }),
     );
 
     const result = await handleTicketTool('ticket_search', { statusIds: ['s1'], agentIds: ['agent-1'] }, testClient());
@@ -258,8 +273,12 @@ describe('ticket_search facet filtering', () => {
     const dataset = [mkTicket('1', 's1', 'a'), mkTicket('2', 's2', 'a'), mkTicket('3', 's3', 'a')];
     server.use(
       http.post(`${BASE}/tickets`, () =>
-        HttpResponse.json({ Items: dataset, ItemCount: dataset.length, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 } })
-      )
+        HttpResponse.json({
+          Items: dataset,
+          ItemCount: dataset.length,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
+        }),
+      ),
     );
     const result = await handleTicketTool('ticket_search', { statusIds: ['s1', 's3'] }, testClient());
     const text = result.content[0].text as string;
@@ -281,9 +300,11 @@ describe('ticket_search facet filtering', () => {
       const filters: Array<{ Facet: string; Id?: string; Value?: string }> = body.Filters ?? [];
       const agentIds = filters.filter((f) => f.Facet === 'agent').map((f) => f.Id);
       const keywords = filters.filter((f) => f.Facet === 'keyword').map((f) => String(f.Value).toLowerCase());
-      const matched = dataset.filter((t) =>
-        (agentIds.length === 0 || agentIds.includes(t.AssignedToId)) &&
-        keywords.every((k) => `${t.TicketNumber} ${t.Subject}`.toLowerCase().includes(k)));
+      const matched = dataset.filter(
+        (t) =>
+          (agentIds.length === 0 || agentIds.includes(t.AssignedToId)) &&
+          keywords.every((k) => `${t.TicketNumber} ${t.Subject}`.toLowerCase().includes(k)),
+      );
       const p = Number(url.searchParams.get('$p') ?? 0);
       const s = Number(url.searchParams.get('$s') ?? 20);
       const items = matched.slice(p * s, p * s + s);
@@ -300,7 +321,8 @@ describe('ticket_search facet filtering', () => {
     const seen: Array<{ url: URL; body: any }> = [];
     server.use(iiqTicketsHandler(dataset, seen));
 
-    const text = (await handleTicketTool('ticket_search', { pageIndex: 1, pageSize: 50 }, testClient())).content[0].text as string;
+    const text = (await handleTicketTool('ticket_search', { pageIndex: 1, pageSize: 50 }, testClient())).content[0]
+      .text as string;
 
     expect(text.match(/ID: tk-\d+/g)).toHaveLength(50);
     expect(text).toMatch(/ID: tk-50\b/);
@@ -333,7 +355,8 @@ describe('ticket_search facet filtering', () => {
     const seen: Array<{ url: URL; body: any }> = [];
     server.use(iiqTicketsHandler(dataset, seen));
 
-    const text = (await handleTicketTool('ticket_search', { statusIds: ['s1'] }, testClient())).content[0].text as string;
+    const text = (await handleTicketTool('ticket_search', { statusIds: ['s1'] }, testClient())).content[0]
+      .text as string;
 
     expect(text).toMatch(/ID: tk-230\b/);
     expect(seen.map((r) => r.url.searchParams.get('$p'))).toEqual(['0', '1', '2']);
@@ -349,13 +372,17 @@ describe('ticket_search facet filtering', () => {
     const seen: Array<{ url: URL; body: any }> = [];
     server.use(iiqTicketsHandler(dataset, seen));
 
-    const text = (await handleTicketTool('ticket_search', { searchText: 'projector', agentIds: ['a1'] }, testClient())).content[0].text as string;
+    const text = (await handleTicketTool('ticket_search', { searchText: 'projector', agentIds: ['a1'] }, testClient()))
+      .content[0].text as string;
 
     expect(text).toMatch(/ID: tk-1\b/);
     expect(text).not.toMatch(/ID: tk-2\b/);
     expect(text).not.toMatch(/ID: tk-3\b/);
     expect(seen[0].body.Filters).toEqual(
-      expect.arrayContaining([{ Facet: 'keyword', Value: 'projector' }, { Facet: 'agent', Id: 'a1' }])
+      expect.arrayContaining([
+        { Facet: 'keyword', Value: 'projector' },
+        { Facet: 'agent', Id: 'a1' },
+      ]),
     );
     expect(seen[0].body).not.toHaveProperty('SearchText');
   });
@@ -370,15 +397,25 @@ describe('ticket_search facet filtering', () => {
         const body = (await request.json()) as { Filters?: Array<{ Facet: string; Value?: string }> };
         const emailFacet = (body.Filters ?? []).find((f) => f.Facet === 'email');
         const items = emailFacet
-          ? [{ UserId: 'agent-42', Email: 'agent@example.org' }].filter((u) => u.Email === emailFacet.Value?.toLowerCase())
+          ? [{ UserId: 'agent-42', Email: 'agent@example.org' }].filter(
+              (u) => u.Email === emailFacet.Value?.toLowerCase(),
+            )
           : unrelated;
-        return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { PageIndex: 0, PageCount: 1, PageSize: 20 } });
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: items.length,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 20 },
+        });
       }),
       http.post(`${BASE}/tickets`, async ({ request }) => {
         const body = (await request.json()) as { Filters?: Array<{ Facet: string; Id: string }> };
         capturedFilters = body.Filters;
-        return HttpResponse.json({ Items: [mkTicket('1', 's1', 'agent-42')], ItemCount: 1, Paging: { PageIndex: 0, PageCount: 1, PageSize: 20 } });
-      })
+        return HttpResponse.json({
+          Items: [mkTicket('1', 's1', 'agent-42')],
+          ItemCount: 1,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 20 },
+        });
+      }),
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['Agent@Example.org'] }, testClient());
     const text = result.content[0].text as string;
@@ -392,7 +429,7 @@ describe('ticket_search facet filtering', () => {
       http.post(`${BASE}/tickets`, () => {
         postTicketsCalled = true;
         return HttpResponse.json({ Items: [], ItemCount: 0 });
-      })
+      }),
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['notanemail'] }, testClient());
     expect(result.content[0].text as string).toContain('Invalid email');
@@ -404,12 +441,12 @@ describe('ticket_search facet filtering', () => {
     let postTicketsCalled = false;
     server.use(
       http.post(`${BASE}/users`, () =>
-        HttpResponse.json({ Items: [], ItemCount: 0, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 } })
+        HttpResponse.json({ Items: [], ItemCount: 0, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 } }),
       ),
       http.post(`${BASE}/tickets`, () => {
         postTicketsCalled = true;
         return HttpResponse.json({ Items: [], ItemCount: 0 });
-      })
+      }),
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['ghost@example.org'] }, testClient());
     expect(result.content[0].text as string).toContain('No user found for');
@@ -423,12 +460,16 @@ describe('ticket_search facet filtering', () => {
     server.use(
       http.post(`${BASE}/tickets`, () => {
         postCount += 1;
-        return HttpResponse.json({ Items: [mkTicket('1', 's1', 'a')], ItemCount: 1, Paging: { PageIndex: 0, PageCount: 10, PageSize: 100 } });
+        return HttpResponse.json({
+          Items: [mkTicket('1', 's1', 'a')],
+          ItemCount: 1,
+          Paging: { PageIndex: 0, PageCount: 10, PageSize: 100 },
+        });
       }),
       http.get(`${BASE}/tickets/:ticketId`, () => {
         getTicketCalled = true;
         return HttpResponse.json({ Success: true, Data: {} });
-      })
+      }),
     );
     const result = await handleTicketTool('ticket_search', { statusIds: ['s1'] }, testClient());
     const text = result.content[0].text as string;
@@ -441,10 +482,17 @@ describe('ticket_search facet filtering', () => {
   // Codex review: validation accepts an uppercase GUID, so the status filter compares case-insensitively.
   it('matches an uppercase status ID against the lowercase ID IIQ returns', async () => {
     const status = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
-    server.use(http.post(`${BASE}/tickets`, () => HttpResponse.json({
-      Items: [mkTicket('1', status, 'a'), mkTicket('2', 'other', 'a')], ItemCount: 2, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 2 },
-    })));
-    const text = (await handleTicketTool('ticket_search', { statusIds: [status.toUpperCase()] }, testClient())).content[0].text as string;
+    server.use(
+      http.post(`${BASE}/tickets`, () =>
+        HttpResponse.json({
+          Items: [mkTicket('1', status, 'a'), mkTicket('2', 'other', 'a')],
+          ItemCount: 2,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 2 },
+        }),
+      ),
+    );
+    const text = (await handleTicketTool('ticket_search', { statusIds: [status.toUpperCase()] }, testClient()))
+      .content[0].text as string;
     expect(text).toMatch(/^Found 1 tickets \(showing 1\)/);
     expect(text).toContain('#1001');
   });
@@ -453,20 +501,25 @@ describe('ticket_search facet filtering', () => {
   it.each([[{}], [{ statusIds: ['s1'] }]])('rounds fractional paging the same way with %j', async (filter) => {
     const params: string[] = [];
     const items = Array.from({ length: 6 }, (_, i) => mkTicket(String(i), 's1', 'a'));
-    server.use(http.post(`${BASE}/tickets`, ({ request }) => {
-      params.push(new URL(request.url).search);
-      return HttpResponse.json({ Items: items, ItemCount: 6, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 6 } });
-    }));
-    const text = (await handleTicketTool('ticket_search', { ...filter, pageIndex: 1.9, pageSize: 2.8 }, testClient())).content[0].text as string;
+    server.use(
+      http.post(`${BASE}/tickets`, ({ request }) => {
+        params.push(new URL(request.url).search);
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: 6,
+          Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 6 },
+        });
+      }),
+    );
+    const text = (await handleTicketTool('ticket_search', { ...filter, pageIndex: 1.9, pageSize: 2.8 }, testClient()))
+      .content[0].text as string;
     expect(text).toMatch(/\nPage 2 of \d+$/);
     if ('statusIds' in filter) expect(text).toMatch(/\(showing 2\)/);
     else expect(params[0]).toBe('?$p=1&$s=2');
   });
 
   it('surfaces a page-fetch failure as an error (never partial-as-complete)', async () => {
-    server.use(
-      http.post(`${BASE}/tickets`, () => new HttpResponse(null, { status: 500 }))
-    );
+    server.use(http.post(`${BASE}/tickets`, () => new HttpResponse(null, { status: 500 })));
     const result = await handleTicketTool('ticket_search', { statusIds: ['s1'] }, testClient());
     expect(result.content[0].text as string).toContain('Error');
   });
@@ -475,8 +528,12 @@ describe('ticket_search facet filtering', () => {
     // Every scanned page has a non-matching status, but PageCount (10) exceeds maxPages (5).
     server.use(
       http.post(`${BASE}/tickets`, () =>
-        HttpResponse.json({ Items: [mkTicket('1', 's2', 'a')], ItemCount: 1, Paging: { PageIndex: 0, PageCount: 10, PageSize: 100 } })
-      )
+        HttpResponse.json({
+          Items: [mkTicket('1', 's2', 'a')],
+          ItemCount: 1,
+          Paging: { PageIndex: 0, PageCount: 10, PageSize: 100 },
+        }),
+      ),
     );
     const result = await handleTicketTool('ticket_search', { statusIds: ['s1'] }, testClient());
     const text = result.content[0].text as string;
@@ -489,7 +546,8 @@ describe('ticket_search facet filtering', () => {
 describe('ticket_get_sla', () => {
   const TICKET = '77777777-7777-4777-8777-777777777777';
   const SLA_URL = `https://test.incidentiq.com/api/v1.0/tickets/${TICKET}/sla`;
-  const run = async () => (await handleTicketTool('ticket_get_sla', { ticketId: TICKET }, testClient())).content[0].text;
+  const run = async () =>
+    (await handleTicketTool('ticket_get_sla', { ticketId: TICKET }, testClient())).content[0].text;
 
   it('reports no SLA for the TicketId-only record', async () => {
     server.use(http.get(SLA_URL, () => HttpResponse.json({ Item: { TicketId: TICKET } })));
@@ -497,7 +555,9 @@ describe('ticket_get_sla', () => {
   });
 
   it('lists the assigned SLA fields', async () => {
-    server.use(http.get(SLA_URL, () => HttpResponse.json({ Item: { TicketId: TICKET, SlaName: 'Standard', IsBreached: true } })));
+    server.use(
+      http.get(SLA_URL, () => HttpResponse.json({ Item: { TicketId: TICKET, SlaName: 'Standard', IsBreached: true } })),
+    );
     expect(await run()).toBe(`SLA for ticket ${TICKET}:\nIsBreached: true\nSlaName: Standard`);
   });
 });

@@ -43,9 +43,9 @@ export class IncidentIQClient {
     this.ownerId = apiKeyUserId(this.settings.apiKey);
 
     const headers: Record<string, string> = {
-      'Authorization': `Bearer ${this.settings.apiKey}`,
+      Authorization: `Bearer ${this.settings.apiKey}`,
       'Content-Type': 'application/json',
-      'Accept': 'application/json',
+      Accept: 'application/json',
     };
     if (this.settings.siteId) {
       headers['SiteId'] = this.settings.siteId;
@@ -85,7 +85,7 @@ export class IncidentIQClient {
       (error) => {
         logRequestError();
         return Promise.reject(error);
-      }
+      },
     );
 
     // Add response interceptor for error handling
@@ -101,7 +101,7 @@ export class IncidentIQClient {
           logRequestError();
         }
         return Promise.reject(error);
-      }
+      },
     );
   }
 
@@ -121,17 +121,15 @@ export class IncidentIQClient {
     try {
       // Try to get ticket statuses as a simple test
       await this.client.get<IIQApiResponse<IIQTicketStatus[]>>('/tickets/statuses');
-      return { 
+      return {
         connected: true,
-        districtName: this.client.defaults.baseURL?.split('.')[0]?.split('//')[1]
+        districtName: this.client.defaults.baseURL?.split('.')[0]?.split('//')[1],
       };
     } catch (error) {
       const axiosError = error as AxiosError;
-      return { 
+      return {
         connected: false,
-        error: axiosError.response?.status === 401 
-          ? 'Invalid API key' 
-          : `Connection failed: ${axiosError.message}`
+        error: axiosError.response?.status === 401 ? 'Invalid API key' : `Connection failed: ${axiosError.message}`,
       };
     }
   }
@@ -143,15 +141,15 @@ export class IncidentIQClient {
     const payload = {
       OnlyShowDeleted: false,
       FilterByViewPermission: false,
-      ...params
+      ...params,
     };
-    
+
     const response = await this.request<IIQPagedResult<IIQTicket>>({
       method: 'POST',
       url: '/tickets',
-      data: payload
+      data: payload,
     });
-    
+
     // API returns paginated data directly, not wrapped in Data property
     return response || { Items: [], TotalCount: 0, PageIndex: 0, PageSize: 0 };
   }
@@ -159,7 +157,7 @@ export class IncidentIQClient {
   async getTicket(ticketId: string): Promise<IIQTicket | null> {
     const response = await this.request<IIQItemResponse<IIQTicket>>({
       method: 'GET',
-      url: `/tickets/${pathSegment(ticketId)}`
+      url: `/tickets/${pathSegment(ticketId)}`,
     });
     return response?.Item || null;
   }
@@ -168,7 +166,7 @@ export class IncidentIQClient {
     const response = await this.request<IIQApiResponse<IIQTicket>>({
       method: 'POST',
       url: '/tickets/new',
-      data
+      data,
     });
     return response.Data || null;
   }
@@ -177,7 +175,7 @@ export class IncidentIQClient {
     const response = await this.request<IIQApiResponse<IIQTicket>>({
       method: 'PUT',
       url: `/tickets/${pathSegment(ticketId)}`,
-      data
+      data,
     });
     return response.Data || null;
   }
@@ -186,7 +184,7 @@ export class IncidentIQClient {
     const response = await this.request<IIQApiResponse<any>>({
       method: 'PUT',
       url: `/tickets/${pathSegment(ticketId)}/close`,
-      data: { Resolution: resolution }
+      data: { Resolution: resolution },
     });
     return response.Success;
   }
@@ -195,7 +193,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/tickets/statuses'
+      url: '/tickets/statuses',
     });
     return response?.Items || [];
   }
@@ -204,7 +202,7 @@ export class IncidentIQClient {
     // This endpoint doesn't exist (404 in production)
     const response = await this.request<any>({
       method: 'GET',
-      url: '/tickets/categories'
+      url: '/tickets/categories',
     });
     return response?.Items || [];
   }
@@ -213,7 +211,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/tickets/priorities'
+      url: '/tickets/priorities',
     });
     return response?.Items || [];
   }
@@ -224,15 +222,15 @@ export class IncidentIQClient {
     const payload = {
       OnlyShowDeleted: false,
       FilterByViewPermission: false,
-      ...params
+      ...params,
     };
-    
+
     const response = await this.request<IIQPagedResult<IIQUser>>({
       method: 'POST',
       url: '/users',
-      data: payload
+      data: payload,
     });
-    
+
     // API returns paginated data directly, not wrapped in Data property
     return response || { Items: [], TotalCount: 0, PageIndex: 0, PageSize: 0 };
   }
@@ -240,7 +238,7 @@ export class IncidentIQClient {
   async getUser(userId: string): Promise<IIQUser | null> {
     const response = await this.request<IIQApiResponse<IIQUser>>({
       method: 'GET',
-      url: `/users/${pathSegment(userId)}`
+      url: `/users/${pathSegment(userId)}`,
     });
     return response.Data || null;
   }
@@ -249,7 +247,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/users/agents'
+      url: '/users/agents',
     });
     return response?.Items || [];
   }
@@ -260,15 +258,15 @@ export class IncidentIQClient {
     const payload = {
       OnlyShowDeleted: false,
       FilterByViewPermission: false,
-      ...params
+      ...params,
     };
-    
+
     const response = await this.request<IIQPagedResult<IIQAsset>>({
       method: 'POST',
       url: '/assets',
-      data: payload
+      data: payload,
     });
-    
+
     // API returns paginated data directly, not wrapped in Data property
     return response || { Items: [], TotalCount: 0, PageIndex: 0, PageSize: 0 };
   }
@@ -276,7 +274,7 @@ export class IncidentIQClient {
   async getAsset(assetId: string): Promise<IIQAsset | null> {
     const response = await this.request<IIQApiResponse<IIQAsset>>({
       method: 'GET',
-      url: `/assets/${pathSegment(assetId)}`
+      url: `/assets/${pathSegment(assetId)}`,
     });
     return response.Data || null;
   }
@@ -287,14 +285,14 @@ export class IncidentIQClient {
     const searchParams = {
       Filters: [{ Facet: 'keyword', Value: assetTag }],
       OnlyShowDeleted: false,
-      FilterByViewPermission: false
+      FilterByViewPermission: false,
     };
 
     const response = await this.request<IIQPagedResult<IIQAsset>>({
       method: 'POST',
       url: '/assets',
       params: { $s: 50 },
-      data: searchParams
+      data: searchParams,
     });
 
     const wanted = assetTag.trim().toLowerCase();
@@ -305,7 +303,7 @@ export class IncidentIQClient {
     // This endpoint doesn't exist (404 in production)
     const response = await this.request<Record<string, number>>({
       method: 'GET',
-      url: '/assets/counts'
+      url: '/assets/counts',
     });
     return response || {};
   }
@@ -315,7 +313,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/locations/all'
+      url: '/locations/all',
     });
     return response?.Items || [];
   }
@@ -323,7 +321,7 @@ export class IncidentIQClient {
   async getLocation(locationId: string): Promise<IIQLocation | null> {
     const response = await this.request<IIQApiResponse<IIQLocation>>({
       method: 'GET',
-      url: `/locations/${pathSegment(locationId)}`
+      url: `/locations/${pathSegment(locationId)}`,
     });
     return response.Data || null;
   }
@@ -349,9 +347,9 @@ export class IncidentIQClient {
     // PowerShell module shows this uses GET with pagination
     const response = await this.request<IIQPagedResult<IIQPart> | IIQPart[]>({
       method: 'GET',
-      url: '/parts'
+      url: '/parts',
     });
-    
+
     // Handle both paginated and array responses
     if (Array.isArray(response)) {
       return response;
@@ -362,16 +360,16 @@ export class IncidentIQClient {
   async getPart(partId: string): Promise<IIQPart | null> {
     const response = await this.request<IIQApiResponse<IIQPart>>({
       method: 'GET',
-      url: `/parts/${pathSegment(partId)}`
+      url: `/parts/${pathSegment(partId)}`,
     });
     return response.Data || null;
   }
-  
+
   async getPartsSuppliers(): Promise<any[]> {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/parts/suppliers'
+      url: '/parts/suppliers',
     });
     return response?.Items || [];
   }
@@ -381,7 +379,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/teams/all'
+      url: '/teams/all',
     });
     return response?.Items || [];
   }
@@ -392,15 +390,15 @@ export class IncidentIQClient {
     const payload = {
       OnlyShowDeleted: false,
       FilterByViewPermission: false,
-      ...params
+      ...params,
     };
-    
+
     const response = await this.request<IIQPagedResult<any>>({
       method: 'POST',
       url: '/categories',
-      data: payload
+      data: payload,
     });
-    
+
     return response || { Items: [], TotalCount: 0, PageIndex: 0, PageSize: 0 };
   }
 
@@ -410,15 +408,15 @@ export class IncidentIQClient {
     const payload = {
       EntityType: entityType,
       OnlyShowDeleted: false,
-      FilterByViewPermission: false
+      FilterByViewPermission: false,
     };
-    
+
     const response = await this.request<IIQPagedResult<any> | any[]>({
       method: 'POST',
       url: '/custom-fields',
-      data: payload
+      data: payload,
     });
-    
+
     // Handle both paginated and array responses
     if (Array.isArray(response)) {
       return response;
@@ -430,7 +428,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/custom-fields/types'
+      url: '/custom-fields/types',
     });
     return response?.Items || [];
   }
@@ -440,7 +438,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/locations/rooms'
+      url: '/locations/rooms',
     });
     return response?.Items || [];
   }
@@ -450,9 +448,9 @@ export class IncidentIQClient {
     // PowerShell module: GET /purchaseorders with pagination
     const response = await this.request<IIQPagedResult<any> | any[]>({
       method: 'GET',
-      url: '/purchaseorders'
+      url: '/purchaseorders',
     });
-    
+
     // Handle both paginated and array responses
     if (Array.isArray(response)) {
       return response;
@@ -465,7 +463,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/assets/manufacturers/global'
+      url: '/assets/manufacturers/global',
     });
     return response?.Items || [];
   }
@@ -475,7 +473,7 @@ export class IncidentIQClient {
     // GET endpoints return paginated object with Items array
     const response = await this.request<any>({
       method: 'GET',
-      url: '/issues/types'
+      url: '/issues/types',
     });
     return response?.Items || [];
   }
@@ -485,18 +483,18 @@ export class IncidentIQClient {
     const response = await this.request<IIQApiResponse<IIQAnalyticsReport>>({
       method: 'GET',
       url: `/analytics/${pathSegment(reportType)}`,
-      params
+      params,
     });
     return response.Data || null;
   }
 
   // ========== SLA Management (NEW) ==========
-  
+
   // Get all SLAs
   async getSLAs(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/slas'
+      url: '/slas',
     });
     return response.Items || [];
   }
@@ -505,7 +503,7 @@ export class IncidentIQClient {
   async getSLAMetrics(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/metrics'
+      url: '/metrics',
     });
     return response.Items || [];
   }
@@ -514,7 +512,7 @@ export class IncidentIQClient {
   async getSLAMetricTypes(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/metrics/types'
+      url: '/metrics/types',
     });
     return response.Items || [];
   }
@@ -526,7 +524,7 @@ export class IncidentIQClient {
   async getTicketSLA(ticketId: string): Promise<Record<string, unknown> | null> {
     const response = await this.request<unknown>({
       method: 'GET',
-      url: `/tickets/${pathSegment(ticketId)}/sla`
+      url: `/tickets/${pathSegment(ticketId)}/sla`,
     });
     const isRecord = (value: unknown): value is Record<string, unknown> =>
       typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -536,12 +534,12 @@ export class IncidentIQClient {
   }
 
   // ========== View Management (NEW) ==========
-  
+
   // Get user views
   async getUserViews(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/users/views'
+      url: '/users/views',
     });
     return response.Items || [];
   }
@@ -550,7 +548,7 @@ export class IncidentIQClient {
   async getViews(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/views'
+      url: '/views',
     });
     return response.Items || [];
   }
@@ -559,16 +557,16 @@ export class IncidentIQClient {
   async getTicketViews(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/views/tickets'
+      url: '/views/tickets',
     });
     return response.Items || [];
   }
 
-  // Get asset views  
+  // Get asset views
   async getAssetViews(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/views/assets'
+      url: '/views/assets',
     });
     return response.Items || [];
   }
@@ -577,18 +575,18 @@ export class IncidentIQClient {
   async getUserSpecificViews(): Promise<any[]> {
     const response = await this.request<IIQPagedResult<any>>({
       method: 'GET',
-      url: '/views/users'
+      url: '/views/users',
     });
     return response.Items || [];
   }
 
   // ========== Notifications & Emails (NEW) ==========
-  
+
   // Get emails for a ticket
   async getTicketEmails(ticketId: string): Promise<IIQNotificationEmail[]> {
     const response = await this.request<IIQPagedResult<IIQNotificationEmail>>({
       method: 'GET',
-      url: `/notifications/emails/for/ticket/${pathSegment(ticketId)}`
+      url: `/notifications/emails/for/ticket/${pathSegment(ticketId)}`,
     });
     return response.Items || [];
   }
@@ -599,31 +597,37 @@ export class IncidentIQClient {
    */
   async queryNotifications(
     filters?: { IncludeRead?: boolean; IncludeArchived?: boolean; IncludeUnarchived?: boolean },
-    paging?: { pageIndex: number; pageSize: number }
+    paging?: { pageIndex: number; pageSize: number },
   ): Promise<PaginatedResponse<IIQNotification>> {
     return this.request<PaginatedResponse<IIQNotification>>({
       method: 'POST',
       url: '/notifications',
       data: filters || { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true },
-      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {}),
     });
   }
 
   /** One page of unarchived notifications. */
-  async getUnarchivedNotifications(paging?: { pageIndex: number; pageSize: number }): Promise<PaginatedResponse<IIQNotification>> {
+  async getUnarchivedNotifications(paging?: {
+    pageIndex: number;
+    pageSize: number;
+  }): Promise<PaginatedResponse<IIQNotification>> {
     return this.request<PaginatedResponse<IIQNotification>>({
       method: 'GET',
       url: '/notifications/unarchived',
-      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {}),
     });
   }
 
   /** One page of unread notifications. */
-  async getUnreadNotifications(paging?: { pageIndex: number; pageSize: number }): Promise<PaginatedResponse<IIQNotification>> {
+  async getUnreadNotifications(paging?: {
+    pageIndex: number;
+    pageSize: number;
+  }): Promise<PaginatedResponse<IIQNotification>> {
     return this.request<PaginatedResponse<IIQNotification>>({
       method: 'GET',
       url: '/notifications/unread',
-      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {})
+      ...(paging ? { params: iiqPagingParams(paging.pageIndex, paging.pageSize) } : {}),
     });
   }
 
@@ -631,7 +635,7 @@ export class IncidentIQClient {
   async markAllNotificationsRead(): Promise<boolean> {
     const response = await this.request<any>({
       method: 'POST',
-      url: '/notifications/all-read'
+      url: '/notifications/all-read',
     });
     return response.StatusCode === 200;
   }
@@ -640,7 +644,7 @@ export class IncidentIQClient {
   async markNotificationRead(notificationId: string): Promise<boolean> {
     const response = await this.request<any>({
       method: 'POST',
-      url: `/notifications/${pathSegment(notificationId)}/read`
+      url: `/notifications/${pathSegment(notificationId)}/read`,
     });
     return response.StatusCode === 200;
   }

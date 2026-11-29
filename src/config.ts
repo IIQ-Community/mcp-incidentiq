@@ -46,6 +46,7 @@ const WHOLE_NUMBER = /^\d+$/;
  * new URL() strips or normalises whitespace, control characters and backslashes, but axios sends the raw
  * string, so a value like "https://x/api/v1.0 " would be checked as one URL and requested as another.
  */
+// oxlint-disable-next-line eslint/no-control-regex -- base-URL safety: rejects control characters axios would send raw
 const URL_UNSAFE = /[\s\x00-\x1F\x7F\\]/;
 /** new URL() also repairs "https:host" and "https:/host", which axios rejects (ERR_INVALID_URL) (Codex review). */
 const URL_AUTHORITY = /^https?:\/\/[^/]/i;
@@ -116,10 +117,20 @@ export function loadSettings(
   return {
     baseUrl,
     apiKey,
-    timeoutMs: wholeNumber(read('IIQ_API_TIMEOUT'), 30000, 1000, 120000,
-      'IIQ_API_TIMEOUT must be a whole number of milliseconds between 1000 and 120000'),
-    ticketFilterMaxPages: wholeNumber(read('IIQ_TICKET_FILTER_MAX_PAGES'), 5, 1, 50,
-      'IIQ_TICKET_FILTER_MAX_PAGES must be a whole number between 1 and 50'),
+    timeoutMs: wholeNumber(
+      read('IIQ_API_TIMEOUT'),
+      30000,
+      1000,
+      120000,
+      'IIQ_API_TIMEOUT must be a whole number of milliseconds between 1000 and 120000',
+    ),
+    ticketFilterMaxPages: wholeNumber(
+      read('IIQ_TICKET_FILTER_MAX_PAGES'),
+      5,
+      1,
+      50,
+      'IIQ_TICKET_FILTER_MAX_PAGES must be a whole number between 1 and 50',
+    ),
     siteId: optionalHeader('IIQ_SITE_ID', read('IIQ_SITE_ID')),
     productIdTickets: optionalHeader('IIQ_PRODUCT_ID_TICKETS', read('IIQ_PRODUCT_ID_TICKETS')),
     debugApi: debugOn(read('DEBUG_API')),

@@ -15,7 +15,7 @@ export function assertNoProductWidening(data: unknown): void {
   if (isForbidden(filterByProductOf(data))) {
     throw new Error(
       'Refusing IncidentIQ request: "FilterByProduct": false widens results to every IncidentIQ product. ' +
-        'Omit FilterByProduct (the API key\'s product) or send FilterByProduct: true with a ProductId.'
+        "Omit FilterByProduct (the API key's product) or send FilterByProduct: true with a ProductId.",
     );
   }
 }
@@ -35,7 +35,7 @@ export function assertNotServicesPath(resolvedUrl: string): void {
   if (decodeSegment(firstSegment).toLowerCase() === 'services') {
     throw new Error(
       'Refusing IncidentIQ request to /services: that browser API is not available to API clients. ' +
-        'Use the /api/v1.0 API (set IIQ_API_BASE_URL to https://<district>.incidentiq.com/api/v1.0).'
+        'Use the /api/v1.0 API (set IIQ_API_BASE_URL to https://<district>.incidentiq.com/api/v1.0).',
     );
   }
 }
@@ -46,7 +46,9 @@ function filterByProductOf(data: unknown): unknown {
   if (data instanceof ArrayBuffer) return filterByProductOf(new TextDecoder().decode(data));
   if (ArrayBuffer.isView(data)) {
     // axios sends a Buffer as its own bytes, but any other view as its WHOLE backing buffer; check what is sent.
-    const viewed = filterByProductOf(new TextDecoder().decode(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)));
+    const viewed = filterByProductOf(
+      new TextDecoder().decode(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)),
+    );
     if (isForbidden(viewed) || Buffer.isBuffer(data)) return viewed;
     return filterByProductOf(data.buffer);
   }

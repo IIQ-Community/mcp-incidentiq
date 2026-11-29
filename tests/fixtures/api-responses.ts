@@ -1,11 +1,23 @@
 import { IIQTicket, IIQUser, IIQAsset, IIQLocation } from '../../src/types/common';
 
+/** Fixture records carry display fields IIQ sends that the src types do not model. */
+export type FixtureUser = IIQUser & { PhoneNumber?: string };
+export type FixtureAsset = IIQAsset & {
+  ModelName?: string;
+  ManufacturerName?: string;
+  StatusName?: string;
+  LocationName?: string;
+  AssignedUserName?: string;
+  AssignedUserId?: string;
+  PurchaseDate?: string;
+};
+
 export const mockTickets: IIQTicket[] = [
   {
     TicketId: 'ticket-1',
     TicketNumber: 10001,
-    Subject: 'Chromebook won\'t turn on',
-    Description: 'Student\'s Chromebook in room 203 is not powering on',
+    Subject: "Chromebook won't turn on",
+    Description: "Student's Chromebook in room 203 is not powering on",
     StatusId: '1',
     StatusName: 'Open',
     PriorityId: '2',
@@ -43,7 +55,7 @@ export const mockTickets: IIQTicket[] = [
   },
 ];
 
-export const mockUsers: IIQUser[] = [
+export const mockUsers: FixtureUser[] = [
   {
     UserId: 'user-1',
     Username: 'jstaff',
@@ -98,7 +110,7 @@ export const mockUsers: IIQUser[] = [
   },
 ];
 
-export const mockAssets: IIQAsset[] = [
+export const mockAssets: FixtureAsset[] = [
   {
     AssetId: 'asset-1',
     AssetTag: 'CHR-12345',

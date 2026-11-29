@@ -20,14 +20,11 @@ RUN rm -rf /var/lib/apt/lists/* && \
         git \
         jq \
         vim \
-        dos2unix \
         netcat-openbsd \
         socat \
         bubblewrap \
         iptables \
         ipset \
-        git-crypt \
-        pre-commit \
         chromium && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*

@@ -13,8 +13,19 @@ const INJECTED_HOST = 'injected.test';
 const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
 const PREFIXES = [
-  'ticket_', 'user_', 'asset_', 'location_', 'team_', 'parts_', 'purchaseorder_', 'issues_',
-  'customfield_', 'sla_', 'view_', 'notification_', 'analytics_',
+  'ticket_',
+  'user_',
+  'asset_',
+  'location_',
+  'team_',
+  'parts_',
+  'purchaseorder_',
+  'issues_',
+  'customfield_',
+  'sla_',
+  'view_',
+  'notification_',
+  'analytics_',
 ];
 
 // Static paths so the bundler resolves each module; a fresh import after vi.resetModules() re-runs its top level.
@@ -43,10 +54,10 @@ const server = setupServer(
   http.all(`https://${ENV_HOST}/*`, ({ request }) => {
     hosts.push(new URL(request.url).host);
     return new HttpResponse(null, { status: 500 });
-  })
+  }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 describe('tool module standard', () => {

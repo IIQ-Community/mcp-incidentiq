@@ -14,24 +14,24 @@ export const slaTools: ToolDefinition[] = [
     description: 'Get list of all configured SLAs in the system',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'sla_get_metrics',
     description: 'Get all SLA metrics for performance tracking',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'sla_get_metric_types',
     description: 'Get available SLA metric types (Response Time, Resolution Time, Custom Time)',
     inputSchema: {
       type: 'object',
-      properties: {}
-    }
+      properties: {},
+    },
   },
   {
     name: 'sla_get_ticket_status',
@@ -42,19 +42,32 @@ export const slaTools: ToolDefinition[] = [
       properties: {
         ticket_id: {
           type: 'string',
-          description: 'The GUID of the ticket to check SLA status'
-        }
-      }
-    }
-  }
+          description: 'The GUID of the ticket to check SLA status',
+        },
+      },
+    },
+  },
 ];
 
-interface Sla { SlaId?: string; Name?: string; IsActive?: boolean; Description?: string }
-interface SlaMetric { MetricId?: string; Name?: string; Value?: number; Unit?: string }
-interface SlaMetricType { MetricTypeId?: string; Name?: string }
+interface Sla {
+  SlaId?: string;
+  Name?: string;
+  IsActive?: boolean;
+  Description?: string;
+}
+interface SlaMetric {
+  MetricId?: string;
+  Name?: string;
+  Value?: number;
+  Unit?: string;
+}
+interface SlaMetricType {
+  MetricTypeId?: string;
+  Name?: string;
+}
 
 const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
-const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${id}` : undefined);
+const idLine = (id: unknown): string | undefined => (isPresent(id) ? `  ID: ${String(id)}` : undefined);
 
 /** `Title (n):` then the rows, or `emptyText` when there are none. */
 function listText<T>(rows: T[], title: string, emptyText: string, render: (row: T) => string): ToolResult {
@@ -63,7 +76,11 @@ function listText<T>(rows: T[], title: string, emptyText: string, render: (row: 
 
 function slaRow(sla: Sla): string {
   const state = typeof sla.IsActive === 'boolean' ? ` — ${sla.IsActive ? 'Active' : 'Inactive'}` : '';
-  return lines([`• ${nameOf(sla.Name)}${state}`, shown(sla.Description) && `  Description: ${shown(sla.Description)}`, idLine(sla.SlaId)]);
+  return lines([
+    `• ${nameOf(sla.Name)}${state}`,
+    shown(sla.Description) && `  Description: ${shown(sla.Description)}`,
+    idLine(sla.SlaId),
+  ]);
 }
 
 function metricRow(metric: SlaMetric): string {
@@ -86,7 +103,9 @@ export function formatTicketSla(ticketId: string, record: Record<string, unknown
     .filter(([key, value]) => key !== 'TicketId' && isPresent(value))
     .sort(([a], [b]) => a.localeCompare(b));
   if (!fields.length) return textResult(`No SLA assigned to ticket ${ticketId}.`);
-  const body = fields.map(([key, value]) => `${key}: ${typeof value === 'string' ? value.trim() : String(value)}`).join('\n');
+  const body = fields
+    .map(([key, value]) => `${key}: ${typeof value === 'string' ? value.trim() : String(value)}`)
+    .join('\n');
   return textResult(`SLA for ticket ${ticketId}:\n${body}`);
 }
 
@@ -97,7 +116,12 @@ async function slaResult(name: string, args: any, client: IncidentIQClient): Pro
     case 'sla_get_metrics':
       return listText<SlaMetric>(await client.getSLAMetrics(), 'SLA metrics', 'No SLA metrics found.', metricRow);
     case 'sla_get_metric_types':
-      return listText<SlaMetricType>(await client.getSLAMetricTypes(), 'SLA metric types', 'No SLA metric types found.', metricTypeRow);
+      return listText<SlaMetricType>(
+        await client.getSLAMetricTypes(),
+        'SLA metric types',
+        'No SLA metric types found.',
+        metricTypeRow,
+      );
     case 'sla_get_ticket_status':
       if (!args.ticket_id) throw new Error('ticket_id is required');
       return formatTicketSla(args.ticket_id, await client.getTicketSLA(args.ticket_id));

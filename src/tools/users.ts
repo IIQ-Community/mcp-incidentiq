@@ -1,9 +1,9 @@
 /**
  * ENHANCED USERS TOOLS - Based on Swagger Analysis
- * 
+ *
  * Users API provides K-12 identity management for students, staff, and parents
  * Critical for FERPA compliance and role-based access control
- * 
+ *
  * 12+ endpoints discovered from Swagger documentation
  */
 
@@ -13,15 +13,15 @@ import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } fro
 import { pathSegment } from '../api/path.js';
 import { ROLES, resolveIds } from '../api/lookups.js';
 import {
-  formatListPage, iiqListAll, iiqPagingParams, iiqServerTotal, iiqTotalRows, mapLimit, withTruncationNote,
+  formatListPage,
+  iiqListAll,
+  iiqPagingParams,
+  iiqServerTotal,
+  iiqTotalRows,
+  mapLimit,
+  withTruncationNote,
 } from '../api/paging.js';
-import {
-  IIQFilter,
-  IIQLocation,
-  IIQUser,
-  PaginatedRequest,
-  PaginatedResponse
-} from '../types/common.js';
+import { IIQFilter, IIQLocation, IIQUser, PaginatedRequest, PaginatedResponse } from '../types/common.js';
 
 /** Display name: IIQ sends `Name` (there is no `FullName`); first + last is the fallback. */
 function userName(user: IIQUser): string {
@@ -72,7 +72,10 @@ const GRADE_CODES = ['PK', 'KG', '01', '02', '03', '04', '05', '06', '07', '08',
  * revisit when a second district's grade codes are observed.
  */
 function gradeCode(input: string): string {
-  const grade = input.trim().toUpperCase().replace(/^GRADE\s*/, '');
+  const grade = input
+    .trim()
+    .toUpperCase()
+    .replace(/^GRADE\s*/, '');
   const number = Number(grade);
   if (/^\d{1,2}$/.test(grade) && number >= 1 && number <= 12) return String(number).padStart(2, '0');
   if (['K', 'KG', 'KINDERGARTEN'].includes(grade)) return 'KG';
@@ -108,7 +111,8 @@ export const userTools: ToolDefinition[] = [
       properties: {
         searchText: {
           type: 'string',
-          description: 'Text search by last name, email or username (uses GET /users/search; not combined with the other filters)',
+          description:
+            'Text search by last name, email or username (uses GET /users/search; not combined with the other filters)',
         },
         userType: {
           type: 'string',
@@ -144,7 +148,7 @@ export const userTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // User Types
   {
     name: 'user_get_students',
@@ -199,7 +203,7 @@ export const userTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // IT Support
   {
     name: 'user_get_all_agents',
@@ -253,7 +257,7 @@ export const userTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Individual User
   {
     name: 'user_get_details',
@@ -278,7 +282,7 @@ export const userTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Statistics
   {
     name: 'user_statistics_grades',
@@ -308,11 +312,12 @@ export const userTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Location-based
   {
     name: 'user_get_by_location',
-    description: 'Get users whose home location is the given location (POST /users with a location filter); students are excluded unless includeStudents',
+    description:
+      'Get users whose home location is the given location (POST /users with a location filter); students are excluded unless includeStudents',
     inputSchema: {
       type: 'object',
       properties: {
@@ -336,7 +341,7 @@ export const userTools: ToolDefinition[] = [
       required: ['locationId'],
     },
   },
-  
+
   // Quick Search
   {
     name: 'user_quick_search',
@@ -359,7 +364,6 @@ export const userTools: ToolDefinition[] = [
 ];
 
 export async function handleUserTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
-  
   try {
     switch (name) {
       case 'user_search_advanced': {
@@ -368,7 +372,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           FilterByViewPermission: false,
           Filters: [],
         };
-        
+
         // Add view filter if provided
         if (args.viewId) {
           payload.Filters!.push({
@@ -376,7 +380,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
             Id: args.viewId,
           });
         }
-        
+
         const searchText = typeof args.searchText === 'string' ? args.searchText.trim() : '';
 
         // IIQ ignores a UserType facet; a user type is the `role` facet with a RoleId.
@@ -401,26 +405,28 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
         const pageSize = args.pageSize || 25;
         // IIQ ignores a body SearchText on POST /users; GET /users/search/{term} is its text search.
         // That endpoint takes no facet filters, so text search and the facet filters are exclusive.
-        const readPage = (pageIndex: number) => searchText
-          ? client.request<PaginatedResponse<IIQUser>>({
-            method: 'GET',
-            url: `/users/search/${pathSegment(searchText)}`,
-            params: iiqPagingParams(pageIndex, pageSize),
-          })
-          : client.request<PaginatedResponse<IIQUser>>({
-            method: 'POST',
-            url: '/users',
-            params: iiqPagingParams(pageIndex, pageSize),
-            data: payload,
-          });
+        const readPage = (pageIndex: number) =>
+          searchText
+            ? client.request<PaginatedResponse<IIQUser>>({
+                method: 'GET',
+                url: `/users/search/${pathSegment(searchText)}`,
+                params: iiqPagingParams(pageIndex, pageSize),
+              })
+            : client.request<PaginatedResponse<IIQUser>>({
+                method: 'POST',
+                url: '/users',
+                params: iiqPagingParams(pageIndex, pageSize),
+                data: payload,
+              });
         const response = await readPage(args.pageIndex || 0);
         const ignoredFilters = searchText
           ? ['viewId', 'userType', 'grade', 'locationId', 'includeDeleted'].filter((key) => args[key])
           : [];
-        const filterNote = ignoredFilters.length > 0
-          ? `\n\nNote: ${ignoredFilters.join(', ')} not applied - IIQ text search does not combine with filters.`
-          : '';
-        
+        const filterNote =
+          ignoredFilters.length > 0
+            ? `\n\nNote: ${ignoredFilters.join(', ')} not applied - IIQ text search does not combine with filters.`
+            : '';
+
         // IIQ returns exactly the requested page, so every row is rendered (#96).
         const result = formatListPage({
           rows: response?.Items ?? [],
@@ -438,7 +444,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
         result.content[0].text += filterNote;
         return result;
       }
-      
+
       case 'user_get_students': {
         const [studentRoleId] = await resolveIds(client, ROLES, ['Student']);
         const payload: PaginatedRequest = {
@@ -446,27 +452,28 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           FilterByViewPermission: false,
           Filters: [{ Facet: 'role', Id: studentRoleId }],
         };
-        
+
         if (args.grade) {
           // IIQ matches a grade by Value (an Id grade filter matches only ungraded users).
           payload.Filters!.push({ Facet: 'grade', Value: gradeCode(args.grade) });
         }
-        
+
         if (args.locationId) {
           payload.Filters!.push({
             Facet: 'Location',
             Id: args.locationId,
           });
         }
-        
+
         const pageIndex = args.pageIndex || 0;
         const pageSize = args.pageSize || 25;
-        const readPage = (index: number) => client.request<PaginatedResponse<IIQUser>>({
-          method: 'POST',
-          url: '/users',
-          params: iiqPagingParams(index, pageSize),
-          data: payload,
-        });
+        const readPage = (index: number) =>
+          client.request<PaginatedResponse<IIQUser>>({
+            method: 'POST',
+            url: '/users',
+            params: iiqPagingParams(index, pageSize),
+            data: payload,
+          });
         const response = await readPage(pageIndex);
 
         const studentRow = (student: IIQUser) => `  • ${userName(student)}`;
@@ -491,7 +498,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           },
         });
       }
-      
+
       case 'user_get_staff': {
         // Staff OR Faculty: repeated `role` filters combine as OR in IIQ (3,497 + 72 = 3,569 live).
         // A `role` argument narrows to that one role.
@@ -503,22 +510,23 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           FilterByViewPermission: false,
           Filters: staffRoleIds.map((id) => ({ Facet: 'role', Id: id })),
         };
-        
+
         if (args.locationId) {
           payload.Filters!.push({
             Facet: 'Location',
             Id: args.locationId,
           });
         }
-        
+
         const pageIndex = args.pageIndex || 0;
         const pageSize = args.pageSize || 25;
-        const readPage = (index: number) => client.request<PaginatedResponse<IIQUser>>({
-          method: 'POST',
-          url: '/users',
-          params: iiqPagingParams(index, pageSize),
-          data: payload,
-        });
+        const readPage = (index: number) =>
+          client.request<PaginatedResponse<IIQUser>>({
+            method: 'POST',
+            url: '/users',
+            params: iiqPagingParams(index, pageSize),
+            data: payload,
+          });
         const response = await readPage(pageIndex);
 
         return formatListPage({
@@ -548,7 +556,8 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           render: renderAgentRow,
           truncated,
         });
-        if (agents.length > 0) result.content[0].text += '\n\n💡 These agents can be assigned to tickets and have elevated permissions';
+        if (agents.length > 0)
+          result.content[0].text += '\n\n💡 These agents can be assigned to tickets and have elevated permissions';
         return result;
       }
 
@@ -561,12 +570,13 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
         if (args.teamId) filters.push({ Facet: 'team', Id: args.teamId });
         const pageIndex = args.pageIndex || 0;
         const pageSize = args.pageSize || 25;
-        const readPage = (index: number) => client.request<PaginatedResponse<IIQUser>>({
-          method: 'POST',
-          url: '/users/agents',
-          params: iiqPagingParams(index, pageSize),
-          data: { OnlyShowDeleted: false, FilterByViewPermission: false, Filters: filters },
-        });
+        const readPage = (index: number) =>
+          client.request<PaginatedResponse<IIQUser>>({
+            method: 'POST',
+            url: '/users/agents',
+            params: iiqPagingParams(index, pageSize),
+            data: { OnlyShowDeleted: false, FilterByViewPermission: false, Filters: filters },
+          });
         const response = await readPage(pageIndex);
         return formatListPage({
           rows: response?.Items ?? [],
@@ -578,29 +588,33 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           render: renderAgentRow,
         });
       }
-      
+
       case 'user_get_details': {
         const response = await client.request<any>({
           method: 'GET',
           url: `/users/${pathSegment(args.userId)}`,
         });
-        
+
         const user = userRecord(response);
-        
+
         if (!user) {
           return {
-            content: [{
-              type: 'text',
-              text: 'User not found.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'User not found.',
+              },
+            ],
           };
         }
-        
+
         return {
-          content: [{
-            type: 'text',
-            text: renderUserDetails(user, 'User Details'),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: renderUserDetails(user, 'User Details'),
+            },
+          ],
         };
       }
 
@@ -609,10 +623,12 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
         const ownerId = client.keyOwnerId();
         if (!ownerId) {
           return {
-            content: [{
-              type: 'text',
-              text: 'This API key does not identify a user (its token carries no user id), so there is no current user to look up.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'This API key does not identify a user (its token carries no user id), so there is no current user to look up.',
+              },
+            ],
           };
         }
 
@@ -626,34 +642,40 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
         if (!user) return errorResult('Unable to retrieve current user information.');
 
         return {
-          content: [{
-            type: 'text',
-            text: renderUserDetails(user, 'Current User (API key owner)'),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: renderUserDetails(user, 'Current User (API key owner)'),
+            },
+          ],
         };
       }
-      
+
       case 'user_statistics_grades': {
         // GET /users/statistics/* return 404 live; each count is a one-row filtered POST /users.
         const [studentRoleId] = await resolveIds(client, ROLES, ['Student']);
         const base: IIQFilter[] = [{ Facet: 'role', Id: studentRoleId }];
         if (args.locationId) base.push({ Facet: 'location', Id: args.locationId });
         const [total, ...counts] = await mapLimit([undefined, ...GRADE_CODES], STAT_CONCURRENCY, (grade) =>
-          countUsers(client, grade ? [...base, { Facet: 'grade', Value: grade }] : base)
+          countUsers(client, grade ? [...base, { Facet: 'grade', Value: grade }] : base),
         );
 
         if (total === 0) {
           return { content: [{ type: 'text', text: 'No grade statistics available.' }] };
         }
 
-        const lines = GRADE_CODES.flatMap((grade, i) => (counts[i] > 0 ? [`  Grade ${grade}: ${counts[i]} students`] : []));
+        const lines = GRADE_CODES.flatMap((grade, i) =>
+          counts[i] > 0 ? [`  Grade ${grade}: ${counts[i]} students`] : [],
+        );
         const other = total - counts.reduce((sum, count) => sum + count, 0);
         if (other > 0) lines.push(`  Other/none: ${other} students`);
         return {
-          content: [{
-            type: 'text',
-            text: `Student Distribution by Grade:\n\n${lines.join('\n')}\n\nTotal Students: ${total}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Student Distribution by Grade:\n\n${lines.join('\n')}\n\nTotal Students: ${total}`,
+            },
+          ],
         };
       }
 
@@ -663,44 +685,53 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           : [];
         const { items: locations, truncated } = await iiqListAll<IIQLocation>(client, '/locations/all');
         const [total, ...counts] = await mapLimit([undefined, ...locations], STAT_CONCURRENCY, (location) =>
-          countUsers(client, location ? [...base, { Facet: 'location', Id: location.LocationId }] : base)
+          countUsers(client, location ? [...base, { Facet: 'location', Id: location.LocationId }] : base),
         );
 
         if (total === 0 || locations.length === 0) {
-          return withTruncationNote(truncated, { content: [{ type: 'text', text: 'No location statistics available.' }] });
+          return withTruncationNote(truncated, {
+            content: [{ type: 'text', text: 'No location statistics available.' }],
+          });
         }
 
         const lines = locations.flatMap((location, i) =>
-          counts[i] > 0 ? [`  ${location.Name || location.LocationName}: ${counts[i]} users`] : []
+          counts[i] > 0 ? [`  ${location.Name || location.LocationName}: ${counts[i]} users`] : [],
         );
         const unplaced = total - counts.reduce((sum, count) => sum + count, 0);
         if (unplaced > 0) lines.push(`  No location: ${unplaced} users`);
         return withTruncationNote(truncated, {
-          content: [{
-            type: 'text',
-            text: `User Distribution by Location:\n\n${lines.join('\n')}\n\nTotal Users: ${total}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `User Distribution by Location:\n\n${lines.join('\n')}\n\nTotal Users: ${total}`,
+            },
+          ],
         });
       }
-      
+
       case 'user_get_by_location': {
         // GET /users/location/{id} ignores the location (every user, 48,465 live), so filter
         // POST /users by the users' home location. Repeated `role` filters combine as OR.
         const filters: IIQFilter[] = [{ Facet: 'location', Id: args.locationId }];
         if (!args.includeStudents) {
-          const roles = await client.request<{ Items?: Array<{ RoleId: string; Name?: string }> }>({ method: 'GET', url: ROLES.url });
+          const roles = await client.request<{ Items?: Array<{ RoleId: string; Name?: string }> }>({
+            method: 'GET',
+            url: ROLES.url,
+          });
           const nonStudent = (roles?.Items ?? []).filter((role) => role.Name?.trim().toLowerCase() !== 'student');
-          if (nonStudent.length === 0) throw new Error('No non-student roles found to filter by; use includeStudents: true.');
+          if (nonStudent.length === 0)
+            throw new Error('No non-student roles found to filter by; use includeStudents: true.');
           filters.push(...nonStudent.map((role) => ({ Facet: 'role', Id: role.RoleId })));
         }
         const pageIndex = args.pageIndex || 0;
         const pageSize = args.pageSize || 25;
-        const readPage = (index: number) => client.request<PaginatedResponse<IIQUser>>({
-          method: 'POST',
-          url: '/users',
-          params: iiqPagingParams(index, pageSize),
-          data: { OnlyShowDeleted: false, FilterByViewPermission: false, Filters: filters },
-        });
+        const readPage = (index: number) =>
+          client.request<PaginatedResponse<IIQUser>>({
+            method: 'POST',
+            url: '/users',
+            params: iiqPagingParams(index, pageSize),
+            data: { OnlyShowDeleted: false, FilterByViewPermission: false, Filters: filters },
+          });
         const response = await readPage(pageIndex);
         return formatListPage({
           rows: response?.Items ?? [],
@@ -713,39 +744,43 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
   Email: ${user.Email || 'N/A'} | Location: ${user.LocationName || 'N/A'}`,
         });
       }
-      
+
       case 'user_quick_search': {
         const response = await client.request<any>({
           method: 'GET',
           url: '/users/quick',
           params: { q: args.query, limit: args.limit || 10 },
         });
-        
+
         const users = response?.Items || response || [];
-        
+
         if (users.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: `No users found matching "${args.query}".`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `No users found matching "${args.query}".`,
+              },
+            ],
           };
         }
-        
-        const userList = users.map((user: IIQUser) =>
-          `• ${userName(user)} (${user.Role?.Name || 'Unknown'})`
-        ).join('\n');
-        
+
+        const userList = users
+          .map((user: IIQUser) => `• ${userName(user)} (${user.Role?.Name || 'Unknown'})`)
+          .join('\n');
+
         return {
-          content: [{
-            type: 'text',
-            text: `Quick Search Results for "${args.query}":
+          content: [
+            {
+              type: 'text',
+              text: `Quick Search Results for "${args.query}":
 
 ${userList}`,
-          }],
+            },
+          ],
         };
       }
-      
+
       default:
         return errorResult(`Error: Unknown enhanced user tool "${name}".`);
     }
@@ -761,7 +796,7 @@ ${userList}`,
         return notFoundResult('User or resource not found.', error, recordPath(name, args));
       }
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }

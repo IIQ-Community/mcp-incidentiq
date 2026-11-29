@@ -19,6 +19,53 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history, so the secret scan can walk every commit the PR or push adds.
+          fetch-depth: 0
+
+      # gitleaks over every commit this PR (or push) adds, not just its final tree. A merge commit is
+      # scanned as its conflict resolution only (--diff-merges=remerge, git >= 2.36): a secret added
+      # while merging is caught, and lines inherited from a parent are not reported again. The binary is
+      # checked against a pinned SHA-256, and suppressions from the checkout (.gitleaks.toml,
+      # .gitleaksignore, gitleaks:allow comments) are ignored, so a change cannot exempt itself.
+      - name: Secret scan
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+          PUSH_REF: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$tarball"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_BEFORE..$PUSH_SHA"
+          elif [ "$PUSH_REF" != "$DEFAULT_BRANCH" ]; then
+            # Branch creation has no "before": scan every commit not already on the default branch.
+            range="origin/$DEFAULT_BRANCH..$PUSH_SHA"
+          else
+            # The default branch itself was (re)created: scan its whole history.
+            range="$PUSH_SHA"
+          fi
+          # remerge produces no diff for an octopus merge (3+ parents), so refuse one instead of skipping it.
+          if [ -n "$(git rev-list --min-parents=3 $range)" ]; then
+            echo "::error::Octopus merge in range $range: its changes cannot be secret-scanned"
+            exit 1
+          fi
+          rm -f .gitleaks.toml .gitleaksignore
+          empty_ignore="$(mktemp -d)"
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --ignore-gitleaks-allow \
+            --gitleaks-ignore-path "$empty_ignore" --log-opts="--diff-merges=remerge $range" .
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -31,6 +78,12 @@ jobs:
 
       - name: Type check
         run: npm run type-check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
 
       - name: Build
         run: npm run build

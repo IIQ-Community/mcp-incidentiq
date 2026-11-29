@@ -1,9 +1,9 @@
 /**
  * ENHANCED CUSTOM FIELDS TOOLS - Based on Swagger Analysis
- * 
+ *
  * Custom Fields API enables district-specific data tracking
  * Critical for FERPA compliance and K-12 customization
- * 
+ *
  * 14+ endpoints discovered from Swagger documentation
  */
 
@@ -33,7 +33,7 @@ function entityTypeId(entityType: string): string {
 /** Display name for an EntityTypeId GUID. */
 function entityTypeName(id: string | undefined): string {
   const match = Object.entries(ENTITY_TYPE_IDS).find(([, guid]) => guid === id?.toLowerCase());
-  return match ? match[0][0].toUpperCase() + match[0].slice(1) : (id || 'Unknown');
+  return match ? match[0][0].toUpperCase() + match[0].slice(1) : id || 'Unknown';
 }
 
 /** A field's display name; live items carry it on CustomFieldType, not a top-level Name. */
@@ -57,8 +57,10 @@ async function listCustomFields(client: IncidentIQClient, includeDeleted = false
 
 /** True when the field belongs to the entity type (when given) and its name contains the text (when given). */
 function fieldMatches(field: CustomField, { text, entityType }: { text?: string; entityType?: string }): boolean {
-  return matchesText(text, fieldName(field)) &&
-    (!entityType || field.EntityTypeId?.toLowerCase() === entityTypeId(entityType));
+  return (
+    matchesText(text, fieldName(field)) &&
+    (!entityType || field.EntityTypeId?.toLowerCase() === entityTypeId(entityType))
+  );
 }
 
 /** Every custom field type; GET /custom-fields/types returns only 100 of 128 per page (verified 2026-11-07). */
@@ -79,22 +81,32 @@ const isEmptyValue = (value: unknown) => value === null || value === undefined |
  * Custom field values for one ticket, asset or user (GET /custom-fields/values/for/{entity}/{id}),
  * labelled with the field type name. Empty values are hidden unless `includeEmpty`.
  */
-async function entityValues(client: IncidentIQClient, entity: 'ticket' | 'asset' | 'user', id: string, includeEmpty: boolean): Promise<ToolResult> {
+async function entityValues(
+  client: IncidentIQClient,
+  entity: 'ticket' | 'asset' | 'user',
+  id: string,
+  includeEmpty: boolean,
+): Promise<ToolResult> {
   const label = entity[0].toUpperCase() + entity.slice(1);
   const response = await client.request<{ Items?: CustomFieldValue[] } | CustomFieldValue[]>({
     method: 'GET',
     url: `/custom-fields/values/for/${entity}/${pathSegment(id)}`,
   });
-  const values = (Array.isArray(response) ? response : response?.Items ?? [])
-    .filter((value) => includeEmpty || !isEmptyValue(value.Value));
+  const values = (Array.isArray(response) ? response : (response?.Items ?? [])).filter(
+    (value) => includeEmpty || !isEmptyValue(value.Value),
+  );
   if (values.length === 0) {
     return { content: [{ type: 'text', text: `No custom field values for this ${entity}.` }] };
   }
   const { items: types } = await listFieldTypes(client);
   const typeNames = new Map(types.map((type) => [type.CustomFieldTypeId?.toLowerCase(), type.Name]));
-  const valueList = values.map((value) =>
-    `• ${typeNames.get(value.CustomFieldTypeId?.toLowerCase()) ?? value.CustomFieldTypeId}: ${isEmptyValue(value.Value) ? '(empty)' : value.Value}`
-  ).join('\n');
+  const valueList = values
+    .map(
+      (value) =>
+        // oxlint-disable-next-line typescript/no-base-to-string, typescript/restrict-template-expressions -- IIQ custom field values are scalars; the template prints them as today
+        `• ${typeNames.get(value.CustomFieldTypeId?.toLowerCase()) ?? value.CustomFieldTypeId}: ${isEmptyValue(value.Value) ? '(empty)' : value.Value}`,
+    )
+    .join('\n');
   return { content: [{ type: 'text', text: `${label} Custom Field Values:\n\n${valueList}` }] };
 }
 
@@ -108,16 +120,23 @@ function parseOptions(options: string): string[] {
     const parsed: unknown = JSON.parse(options);
     if (Array.isArray(parsed)) {
       return parsed
-        .map((item) => (item && typeof item === 'object'
-          ? (item as Record<string, unknown>).Name ?? (item as Record<string, unknown>).Label ?? (item as Record<string, unknown>).Value
-          : item))
+        .map((item) =>
+          item && typeof item === 'object'
+            ? ((item as Record<string, unknown>).Name ??
+              (item as Record<string, unknown>).Label ??
+              (item as Record<string, unknown>).Value)
+            : item,
+        )
         .filter((item) => !isEmptyValue(item))
         .map(String);
     }
   } catch {
     // Not JSON: fall through to one option per line.
   }
-  return options.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return options
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 // Custom Field specific types
@@ -166,7 +185,8 @@ export const customFieldTools: ToolDefinition[] = [
   // Core Operations
   {
     name: 'customfield_search',
-    description: 'Search custom field definitions by name, entity type and required flag (filters the full list client-side)',
+    description:
+      'Search custom field definitions by name, entity type and required flag (filters the full list client-side)',
     inputSchema: {
       type: 'object',
       properties: {
@@ -204,13 +224,15 @@ export const customFieldTools: ToolDefinition[] = [
   },
   {
     name: 'customfield_get_all',
-    description: 'List custom field definitions (GET /custom-fields), 25 per page by default, grouped by entity type within the page',
+    description:
+      'List custom field definitions (GET /custom-fields), 25 per page by default, grouped by entity type within the page',
     inputSchema: {
       type: 'object',
       properties: {
         entityType: {
           type: 'string',
-          description: 'Entity type: Ticket, Asset, User, or an EntityTypeId GUID (filtered client-side; IIQ ignores it)',
+          description:
+            'Entity type: Ticket, Asset, User, or an EntityTypeId GUID (filtered client-side; IIQ ignores it)',
         },
         pageSize: {
           type: 'number',
@@ -238,7 +260,7 @@ export const customFieldTools: ToolDefinition[] = [
       required: ['fieldId'],
     },
   },
-  
+
   // Field Types
   {
     name: 'customfield_get_types',
@@ -272,11 +294,12 @@ export const customFieldTools: ToolDefinition[] = [
       required: ['typeId'],
     },
   },
-  
+
   // Entity Values
   {
     name: 'customfield_get_ticket_values',
-    description: 'Get custom field values for a ticket, labelled by field type name (GET /custom-fields/values/for/ticket/{id})',
+    description:
+      'Get custom field values for a ticket, labelled by field type name (GET /custom-fields/values/for/ticket/{id})',
     inputSchema: {
       type: 'object',
       properties: {
@@ -294,7 +317,8 @@ export const customFieldTools: ToolDefinition[] = [
   },
   {
     name: 'customfield_get_asset_values',
-    description: 'Get custom field values for an asset, labelled by field type name (GET /custom-fields/values/for/asset/{id})',
+    description:
+      'Get custom field values for an asset, labelled by field type name (GET /custom-fields/values/for/asset/{id})',
     inputSchema: {
       type: 'object',
       properties: {
@@ -312,7 +336,8 @@ export const customFieldTools: ToolDefinition[] = [
   },
   {
     name: 'customfield_get_user_values',
-    description: 'Get custom field values for a user, labelled by field type name (GET /custom-fields/values/for/user/{id})',
+    description:
+      'Get custom field values for a user, labelled by field type name (GET /custom-fields/values/for/user/{id})',
     inputSchema: {
       type: 'object',
       properties: {
@@ -328,11 +353,12 @@ export const customFieldTools: ToolDefinition[] = [
       required: ['userId'],
     },
   },
-  
+
   // K-12 Specific
   {
     name: 'customfield_get_student_fields',
-    description: 'Get student-related User custom fields, matched by name (student, ID/number, grade, guardian, IEP/504)',
+    description:
+      'Get student-related User custom fields, matched by name (student, ID/number, grade, guardian, IEP/504)',
     inputSchema: {
       type: 'object',
       properties: {
@@ -352,7 +378,7 @@ export const customFieldTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Field Configuration
   {
     name: 'customfield_get_required',
@@ -370,7 +396,8 @@ export const customFieldTools: ToolDefinition[] = [
   },
   {
     name: 'customfield_get_options',
-    description: "Get a field's dropdown options (the Options of its type, via GET /custom-fields/{id} and GET /custom-fields/types/{typeId})",
+    description:
+      "Get a field's dropdown options (the Options of its type, via GET /custom-fields/{id} and GET /custom-fields/types/{typeId})",
     inputSchema: {
       type: 'object',
       properties: {
@@ -382,7 +409,7 @@ export const customFieldTools: ToolDefinition[] = [
       required: ['fieldId'],
     },
   },
-  
+
   // Quick Lookups
   {
     name: 'customfield_find_by_name',
@@ -405,14 +432,14 @@ export const customFieldTools: ToolDefinition[] = [
 ];
 
 export async function handleCustomFieldTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
-  
   try {
     switch (name) {
       case 'customfield_search': {
-        const matched = (await listCustomFields(client, args.includeDeleted || false)).filter((field) =>
-          fieldMatches(field, { text: args.searchText, entityType: args.entityType }) &&
-          (args.isRequired === undefined || !!field.IsRequired === !!args.isRequired) &&
-          (!args.fieldType || field.CustomFieldTypeId?.toLowerCase() === String(args.fieldType).trim().toLowerCase())
+        const matched = (await listCustomFields(client, args.includeDeleted || false)).filter(
+          (field) =>
+            fieldMatches(field, { text: args.searchText, entityType: args.entityType }) &&
+            (args.isRequired === undefined || !!field.IsRequired === !!args.isRequired) &&
+            (!args.fieldType || field.CustomFieldTypeId?.toLowerCase() === String(args.fieldType).trim().toLowerCase()),
         );
         return formatListPage({
           rows: matched,
@@ -438,10 +465,14 @@ export async function handleCustomFieldTool(name: string, args: any, client: Inc
 
         if (fields.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: args.entityType ? `No custom fields defined for entity type: ${args.entityType}.` : 'No custom fields defined.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: args.entityType
+                  ? `No custom fields defined for entity type: ${args.entityType}.`
+                  : 'No custom fields defined.',
+              },
+            ],
           };
         }
 
@@ -459,10 +490,12 @@ export async function handleCustomFieldTool(name: string, args: any, client: Inc
               const entity = entityTypeName(field.EntityTypeId);
               byEntity.set(entity, [...(byEntity.get(entity) ?? []), field]);
             }
-            return [...byEntity].map(([entity, entityFields]) =>
-              `${entity} (${entityFields.length} on this page):\n` +
-              entityFields.map(fieldLine).join('\n')
-            ).join('\n\n');
+            return [...byEntity]
+              .map(
+                ([entity, entityFields]) =>
+                  `${entity} (${entityFields.length} on this page):\n` + entityFields.map(fieldLine).join('\n'),
+              )
+              .join('\n\n');
           },
         });
       }
@@ -470,9 +503,10 @@ export async function handleCustomFieldTool(name: string, args: any, client: Inc
       case 'customfield_get_details': {
         const field = await getItem<CustomField>(client, `/custom-fields/${pathSegment(args.fieldId)}`);
         return {
-          content: [{
-            type: 'text',
-            text: `Custom Field Details:
+          content: [
+            {
+              type: 'text',
+              text: `Custom Field Details:
 Name: ${fieldName(field)}
 Entity Type: ${entityTypeName(field.EntityTypeId)}
 Required: ${yesNo(field.IsRequired)}
@@ -481,7 +515,8 @@ Read-only: ${yesNo(field.IsReadOnly)}
 System field: ${yesNo(field.IsSystemField)}
 Type ID: ${field.CustomFieldTypeId}
 ID: ${field.CustomFieldId}`,
-          }],
+            },
+          ],
         };
       }
 
@@ -502,9 +537,10 @@ ID: ${field.CustomFieldId}`,
       case 'customfield_get_type_details': {
         const type = await getItem<CustomFieldType>(client, `/custom-fields/types/${pathSegment(args.typeId)}`);
         return {
-          content: [{
-            type: 'text',
-            text: `Custom Field Type Details:
+          content: [
+            {
+              type: 'text',
+              text: `Custom Field Type Details:
 Name: ${type.Name}
 Description: ${type.Description || 'N/A'}
 Editor type: ${type.EditorType ?? 'N/A'}
@@ -512,7 +548,8 @@ Scope: ${type.Scope || 'N/A'}
 Required: ${yesNo(type.IsRequired)}
 Has options: ${yesNo(type.Options)}
 ID: ${type.CustomFieldTypeId}`,
-          }],
+            },
+          ],
         };
       }
 
@@ -527,21 +564,28 @@ ID: ${type.CustomFieldTypeId}`,
 
       case 'customfield_get_options': {
         const field = await getItem<CustomField>(client, `/custom-fields/${pathSegment(args.fieldId)}`);
-        const type = await getItem<CustomFieldType>(client, `/custom-fields/types/${pathSegment(field.CustomFieldTypeId)}`);
+        const type = await getItem<CustomFieldType>(
+          client,
+          `/custom-fields/types/${pathSegment(field.CustomFieldTypeId)}`,
+        );
         const options = typeof type.Options === 'string' ? parseOptions(type.Options) : [];
         if (options.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: `Custom field ${fieldName(field)} has no options (its type ${type.Name} defines none).`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `Custom field ${fieldName(field)} has no options (its type ${type.Name} defines none).`,
+              },
+            ],
           };
         }
         return {
-          content: [{
-            type: 'text',
-            text: `Options for ${fieldName(field)} (${options.length}):\n\n${options.map((option) => `• ${option}`).join('\n')}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Options for ${fieldName(field)} (${options.length}):\n\n${options.map((option) => `• ${option}`).join('\n')}`,
+            },
+          ],
         };
       }
 
@@ -560,16 +604,19 @@ ID: ${type.CustomFieldTypeId}`,
           words.some((word) => new RegExp(`\\b${word}`, 'i').test(fieldName(field)));
         const disabledWords = sections.filter((s) => !s.enabled).flatMap((s) => s.words);
         const selectWords = ['student', 'enrollment', ...sections.filter((s) => s.enabled).flatMap((s) => s.words)];
-        const studentFields = (await listCustomFields(client)).filter((field) =>
-          fieldMatches(field, { entityType: 'User' }) && has(field, selectWords) && !has(field, disabledWords)
+        const studentFields = (await listCustomFields(client)).filter(
+          (field) =>
+            fieldMatches(field, { entityType: 'User' }) && has(field, selectWords) && !has(field, disabledWords),
         );
 
         if (studentFields.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: 'No student-specific custom fields found.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No student-specific custom fields found.',
+              },
+            ],
           };
         }
 
@@ -584,74 +631,89 @@ ID: ${type.CustomFieldTypeId}`,
           const fields = bySection.get(heading);
           if (!fields) continue;
           output += `\n${heading}:\n`;
-          fields.forEach((f) => { output += `  • ${fieldName(f)}${f.IsRequired ? ' *' : ''}\n`; });
+          fields.forEach((f) => {
+            output += `  • ${fieldName(f)}${f.IsRequired ? ' *' : ''}\n`;
+          });
         }
 
         return {
-          content: [{
-            type: 'text',
-            text: output,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: output,
+            },
+          ],
         };
       }
 
       case 'customfield_get_required': {
-        const requiredFields = (await listCustomFields(client)).filter((field) =>
-          field.IsRequired && fieldMatches(field, { entityType: args.entityType })
+        const requiredFields = (await listCustomFields(client)).filter(
+          (field) => field.IsRequired && fieldMatches(field, { entityType: args.entityType }),
         );
 
         if (requiredFields.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: `No required fields for ${args.entityType}.`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `No required fields for ${args.entityType}.`,
+              },
+            ],
           };
         }
-        
-        const fieldList = requiredFields.map((field: CustomField) =>
-          `• ${fieldName(field)}
+
+        const fieldList = requiredFields
+          .map(
+            (field: CustomField) =>
+              `• ${fieldName(field)}
   Type: ${field.CustomFieldTypeId}
-  ${field.ValidationRules ? 'Has validation rules' : ''}`
-        ).join('\n\n');
-        
+  ${field.ValidationRules ? 'Has validation rules' : ''}`,
+          )
+          .join('\n\n');
+
         return {
-          content: [{
-            type: 'text',
-            text: `Required Fields for ${args.entityType} (${requiredFields.length}):\n\n${fieldList}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Required Fields for ${args.entityType} (${requiredFields.length}):\n\n${fieldList}`,
+            },
+          ],
         };
       }
-      
+
       case 'customfield_find_by_name': {
-        const wanted = String(args.fieldName ?? '').trim().toLowerCase();
+        const wanted = String(args.fieldName ?? '')
+          .trim()
+          .toLowerCase();
         const fields = (await listCustomFields(client)).filter((field) => fieldMatches(field, { text: wanted }));
-        const matches = args.exactMatch
-          ? fields.filter((field) => fieldName(field).toLowerCase() === wanted)
-          : fields;
+        const matches = args.exactMatch ? fields.filter((field) => fieldName(field).toLowerCase() === wanted) : fields;
 
         if (matches.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: `No custom field found with name: ${args.fieldName}`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `No custom field found with name: ${args.fieldName}`,
+              },
+            ],
           };
         }
-        
+
         const field = matches[0];
         return {
-          content: [{
-            type: 'text',
-            text: `Custom Field Found:
+          content: [
+            {
+              type: 'text',
+              text: `Custom Field Found:
 Name: ${fieldName(field)}
 ID: ${field.CustomFieldId}
 Entity Type: ${entityTypeName(field.EntityTypeId)}
 Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription: ${field.Description}` : ''}`,
-          }],
+            },
+          ],
         };
       }
-      
+
       default:
         return errorResult(`Error: Unknown enhanced custom field tool "${name}".`);
     }
@@ -659,11 +721,13 @@ Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('student')) {
-        return errorResult('This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.');
+        return errorResult(
+          'This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.',
+        );
       }
       return notFoundResult('Custom field or resource not found.', error, recordPath(name, args));
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }
