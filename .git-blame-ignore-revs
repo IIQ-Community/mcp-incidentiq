@@ -1,0 +1,6 @@
+# Commits that only reformat code. git blame skips them with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub reads this file automatically.)
+
+# style: format TypeScript with Prettier (audit Spec B)
+05469b4e74ddb976aff2c639f302de1a54301e9a
