@@ -4,6 +4,7 @@ import { apiKeyUserId } from './token.js';
 import { pathSegment } from './path.js';
 import { assertNoProductWidening, assertNotServicesPath } from './request-guard.js';
 import { loadSettings, type Settings } from '../config.js';
+import { logNetworkError, logRequest, logRequestError, logResponseError } from './log.js';
 import {
   IIQApiResponse,
   IIQItemResponse,
@@ -75,12 +76,12 @@ export class IncidentIQClient {
           callerBeforeRedirect?.(options, responseDetails, requestDetails);
         };
         if (this.settings.debugApi) {
-          console.log(`[IIQ API] ${config.method?.toUpperCase()} ${config.url}`);
+          logRequest(config.method, config.url, config.params);
         }
         return config;
       },
       (error) => {
-        console.error('[IIQ API] Request error:', error);
+        logRequestError();
         return Promise.reject(error);
       }
     );
@@ -89,13 +90,13 @@ export class IncidentIQClient {
     this.client.interceptors.response.use(
       (response) => response,
       async (error) => {
+        // Status or error code only: bodies, status text and messages can carry student data or the host.
         if (error.response) {
-          console.error(`[IIQ API] Error ${error.response.status}: ${error.response.statusText}`);
-          console.error('[IIQ API] Response data:', error.response.data);
+          logResponseError(error.response.status);
         } else if (error.request) {
-          console.error('[IIQ API] No response received');
+          logNetworkError(error.code);
         } else {
-          console.error('[IIQ API] Error:', error.message);
+          logRequestError();
         }
         return Promise.reject(error);
       }
