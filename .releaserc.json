@@ -42,7 +42,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "node scripts/sync-release-version.js ${nextRelease.version}"
+        "prepareCmd": "node scripts/sync-release-version.js ${nextRelease.version} && npm run build && mkdir -p pack && npm sbom --omit=dev --sbom-format cyclonedx > pack/sbom.cdx.json"
       }
     ],
     [
@@ -71,6 +71,10 @@
           {
             "path": "pack/*.tgz",
             "label": "npm package tarball (token-free install)"
+          },
+          {
+            "path": "pack/sbom.cdx.json",
+            "label": "CycloneDX SBOM (production dependencies)"
           }
         ]
       }
