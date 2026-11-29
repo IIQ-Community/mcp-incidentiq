@@ -438,6 +438,20 @@ describe('ticket_search facet filtering', () => {
     expect(getTicketCalled).toBe(false);
   });
 
+  // Codex review: fractional paging rounds down once (issue #98), so both branches name the same page.
+  it.each([[{}], [{ statusIds: ['s1'] }]])('rounds fractional paging the same way with %j', async (filter) => {
+    const params: string[] = [];
+    const items = Array.from({ length: 6 }, (_, i) => mkTicket(String(i), 's1', 'a'));
+    server.use(http.post(`${BASE}/tickets`, ({ request }) => {
+      params.push(new URL(request.url).search);
+      return HttpResponse.json({ Items: items, ItemCount: 6, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 6 } });
+    }));
+    const text = (await handleTicketTool('ticket_search', { ...filter, pageIndex: 1.9, pageSize: 2.8 }, testClient())).content[0].text as string;
+    expect(text).toMatch(/\nPage 2 of \d+$/);
+    if ('statusIds' in filter) expect(text).toMatch(/\(showing 2\)/);
+    else expect(params[0]).toBe('?$p=1&$s=2');
+  });
+
   it('surfaces a page-fetch failure as an error (never partial-as-complete)', async () => {
     server.use(
       http.post(`${BASE}/tickets`, () => new HttpResponse(null, { status: 500 }))

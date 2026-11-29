@@ -34,6 +34,15 @@ function renderAgentRow(agent: IIQUser): string {
   Location: ${agent.LocationName || 'N/A'}`;
 }
 
+/**
+ * The user in a GET /users/{id} answer: its `Item`, or a bare user payload. An envelope with no user record
+ * (`{}`, `{ Item: null }`) is no user, never rendered as "Name: undefined undefined" (Codex review).
+ */
+function userRecord(response: any): IIQUser | undefined {
+  const user = response?.Item ?? response;
+  return user && typeof user === 'object' && user.UserId ? user : undefined;
+}
+
 /** One user's detail block (GET /users/{id} Item), shared by user_get_details and user_get_current. */
 function renderUserDetails(user: IIQUser, heading: string): string {
   return `${heading}:
@@ -575,7 +584,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           url: `/users/${pathSegment(args.userId)}`,
         });
         
-        const user = response?.Item || response;
+        const user = userRecord(response);
         
         if (!user) {
           return {
@@ -611,7 +620,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           url: `/users/${pathSegment(ownerId)}`,
         });
 
-        const user = response?.Item || response;
+        const user = userRecord(response);
 
         if (!user) return errorResult('Unable to retrieve current user information.');
 

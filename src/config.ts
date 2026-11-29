@@ -59,8 +59,10 @@ function isApiUrl(value: string): boolean {
 }
 
 function headerValue(name: SettingName, value: string | undefined): string | undefined {
-  if (value === undefined || value.trim() === '') return undefined;
+  if (value === undefined) return undefined;
+  // Unsafe characters first: a value of only "\r\n" must fail, not be treated as unset (Codex review).
   if (HEADER_UNSAFE.test(value)) throw new ConfigError(`${name} contains characters not allowed in an HTTP header`);
+  if (value.trim() === '') return undefined;
   return value;
 }
 

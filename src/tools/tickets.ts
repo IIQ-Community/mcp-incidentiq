@@ -14,7 +14,7 @@ import { IncidentIQClient } from '../api/client.js';
 import { pathSegment } from '../api/path.js';
 import { formatTicketSla } from './slas.js';
 import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
-import { iiqPagingParams, iiqTotalRows } from '../api/paging.js';
+import { iiqPagingParams, iiqTotalRows, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import {
   Ticket,
   TicketDetail,
@@ -361,8 +361,10 @@ export async function handleTicketTool(name: string, args: any, client: Incident
         };
         if (filters.length > 0) basePayload.Filters = filters;
 
-        const pageSize = searchArgs.pageSize ?? 20;
-        const pageIndex = searchArgs.pageIndex ?? 0;
+        // Normalised once (fractions round down, issue #98) so the request, the status-filtered slice and the
+        // footer all name the same page.
+        const pageSize = normalizePageSize(searchArgs.pageSize ?? 20);
+        const pageIndex = normalizePageIndex(searchArgs.pageIndex ?? 0);
         const statusFilter = searchArgs.statusIds ?? [];
 
         let pageItems: Ticket[];
