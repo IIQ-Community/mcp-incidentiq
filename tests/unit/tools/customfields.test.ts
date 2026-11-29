@@ -9,7 +9,7 @@ const TICKET = '888891ac-91aa-e711-80c2-100dffa00001';
 const ASSET = '888891ac-91aa-e711-80c2-100dffa00003';
 const USER = '888891ac-91aa-e711-80c2-100dffa00004';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

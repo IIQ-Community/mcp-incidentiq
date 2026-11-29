@@ -12,7 +12,7 @@ const BASE = 'https://test.incidentiq.com/api/v1.0';
 
 let hits: string[];
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   hits = [];
   // Catch-all that records analytics requests; tests override specific endpoints with server.use.

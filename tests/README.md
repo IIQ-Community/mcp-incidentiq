@@ -22,7 +22,7 @@ tests/
 ├── fixtures/            # Test data fixtures
 │   └── api-responses.ts
 ├── helpers/             # Test utilities
-│   └── msw-setup.ts
+│   └── client.ts
 └── setup.ts             # Jest setup file
 ```
 
@@ -99,7 +99,7 @@ Test fixtures provide realistic K-12 data:
 import { handleToolName } from '../../../src/tools/toolname';
 import { server } from '../../mocks/server';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -196,7 +196,7 @@ The test suite is designed to run in CI/CD pipelines:
 
 ### MSW Not Intercepting Requests
 - Verify the request URL matches the handler
-- Check that `server.listen()` is called in `beforeAll`
+- Check that `server.listen({ onUnhandledFrame: 'error' })` is called in `beforeAll`
 
 ### E2E Tests Failing
 - Ensure the project is built: `yarn build`

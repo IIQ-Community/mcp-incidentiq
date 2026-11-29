@@ -4,7 +4,7 @@ import { testClient } from '../../helpers/client';
 import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

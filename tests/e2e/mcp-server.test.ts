@@ -16,7 +16,7 @@ describe.skip('MCP Server E2E Tests', () => {
     }
 
     // Start MSW mock server
-    server.listen();
+    server.listen({ onUnhandledFrame: 'error' });
 
     // Create and connect MCP test client
     // client = new MCPTestClient({

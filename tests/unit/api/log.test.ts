@@ -85,7 +85,7 @@ describe('client logging', () => {
   const errors = () => (console.error as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => c.map(String).join(' '));
   let logSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeAll(() => server.listen());
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
   beforeEach(() => {
     (console.error as unknown as ReturnType<typeof vi.fn>).mockClear();
     logSpy = vi.spyOn(console, 'log');

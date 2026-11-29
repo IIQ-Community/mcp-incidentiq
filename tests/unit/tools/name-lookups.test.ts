@@ -14,7 +14,7 @@ import { withClient } from '../../helpers/client';
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

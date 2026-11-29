@@ -4,9 +4,9 @@ import { server } from '../mocks/server';
 
 // Regression guard: msw/node intercepts axios's default node:http adapter under Vitest's Node
 // environment with no adapter override needed. This asserts interception keeps working; a silent
-// bypass would hit the real network and FAIL (onUnhandledRequest: 'error'), not pass.
+// bypass would hit the real network and FAIL (onUnhandledFrame: 'error'), not pass.
 describe('MSW axios-interception regression guard', () => {
-  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
   afterAll(() => server.close());
 
   it('intercepts an axios GET and returns the mocked fixture body', async () => {

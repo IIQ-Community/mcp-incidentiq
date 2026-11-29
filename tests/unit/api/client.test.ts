@@ -5,7 +5,7 @@ import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';
 
 // Enable API mocking before tests
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

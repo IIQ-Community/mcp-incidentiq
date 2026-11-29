@@ -15,7 +15,7 @@ import { withClient } from '../../helpers/client';
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 const TICKET = '888891ac-91aa-e711-80c2-100dffa00001';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

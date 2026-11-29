@@ -4,7 +4,7 @@ import { handleUserTool, userTools } from '../../../src/tools/users';
 import { server } from '../../mocks/server';
 import { testClient } from '../../helpers/client';
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

@@ -19,7 +19,7 @@ const PAGE = { Items: [], ItemCount: 0, Paging: { PageIndex: 0, PageSize: 1, Tot
 
 let hits: { url: string; body: unknown }[];
 
-beforeAll(() => server.listen());
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

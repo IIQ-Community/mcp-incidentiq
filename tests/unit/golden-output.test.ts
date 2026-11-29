@@ -235,7 +235,7 @@ server.events.on('request:start', ({ request }) => {
   requests.push(`${request.method} ${url.pathname}${query.length ? `?${new URLSearchParams(query)}` : ''}`);
 });
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 describe('golden tool output', () => {
