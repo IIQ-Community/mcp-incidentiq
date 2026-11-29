@@ -45,6 +45,12 @@ Never include real student or staff data, API keys or tenant URLs. Use made-up v
 # Check installed dependencies for known vulnerabilities
 npm audit
 
+# Only the dependencies the published package installs
+npm audit --omit=dev
+
+# List dependencies with newer versions
+npm outdated
+
 # Apply compatible fixes
 npm audit fix
 ```

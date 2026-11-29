@@ -5,7 +5,7 @@ labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: Describe the district workflow you want to support. Use made-up examples, never real student or staff data.
+      value: Describe the district workflow you want to support. Use made-up examples; **never paste student or staff data, API keys or your district's IncidentIQ URL**.
   - type: textarea
     id: problem
     attributes:
@@ -31,3 +31,10 @@ body:
       options:
         - label: I can open a pull request
         - label: I can test it against our district's instance
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This request contains no student or staff data, API keys or tenant URLs
+          required: true

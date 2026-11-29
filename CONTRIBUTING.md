@@ -278,23 +278,50 @@ The release job runs in the `release` environment, which the governance script l
 branch's workflow can read its secrets. A maintainer with admin rights sets it up once, in PowerShell 7
 (`pwsh`) with Gpg4win and an authenticated `gh`. Only names are ever printed; never echo the values.
 
-1. **Create the environment** (the governance script later adds the `main`-only branch policy):
+1. **Create the environment and limit it to `main` before any secret goes in.** Until the branch policy
+   exists, a workflow on any branch could read the environment's secrets. The governance script sets the
+   same policy again and reads it back, so running it first works too:
 
    ```powershell
-   $Repo  = 'IIQ-Community/mcp-incidentiq'
-   gh api -X PUT "repos/$Repo/environments/release" | Out-Null
+   $Repo = 'IIQ-Community/mcp-incidentiq'
+   '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+       gh api -X PUT "repos/$Repo/environments/release" --input - | Out-Null
+   $Policies = "repos/$Repo/environments/release/deployment-branch-policies"
+   if (-not (gh api $Policies --jq '.branch_policies[] | select(.type == "branch" and .name == "main") | .id')) {
+       gh api -X POST $Policies -f name=main -f type=branch | Out-Null
+   }
+   $Allowed = gh api $Policies --jq '[.branch_policies[] | "\(.type):\(.name)"] | join(",")'
+   if ($Allowed -ne 'branch:main') { throw "The release environment allows '$Allowed'; it must allow only main" }
    ```
 
 2. **Create a release-only signing key** for your GitHub noreply email (Settings → Emails shows it). It has no
-   passphrase, because CI cannot type one, and it signs nothing but releases, so a leak is revoked on its own:
+   passphrase, because CI cannot type one, and it signs nothing but releases, so a leak is revoked on its own.
+   A parameter file sets the name and email as separate fields, so no `<` or `>` passes through the shell (on
+   Windows a `cmd` shim can treat them as redirection and drop them, and the release job then rejects the key).
+   The fingerprint is read from the `sec` line only, because your personal key may share the email and its
+   subkeys print `fpr` lines of their own:
 
    ```powershell
    $Email = '<id>+<username>@users.noreply.github.com'
-   gpg --batch --passphrase '' --quick-gen-key "mcp-incidentiq release <$Email>" ed25519 sign 2y
-   $Fpr = @(gpg --batch --with-colons --list-secret-keys "<$Email>" |
-       Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
-   if ($Fpr.Count -ne 1) { throw "Expected exactly one secret key for $Email, found $($Fpr.Count)" }
+   @"
+   %no-protection
+   Key-Type: eddsa
+   Key-Curve: ed25519
+   Key-Usage: sign
+   Name-Real: mcp-incidentiq release
+   Name-Email: $Email
+   Expire-Date: 2y
+   %commit
+   "@ | gpg --batch --gen-key
+   $Lines = @(gpg --batch --with-colons --list-secret-keys 'mcp-incidentiq release')
+   $Fpr = @(for ($i = 0; $i -lt $Lines.Count - 1; $i++) {
+       if ($Lines[$i] -like 'sec:*' -and $Lines[$i + 1] -like 'fpr:*') { ($Lines[$i + 1] -split ':')[9] }
+   })
+   if ($Fpr.Count -ne 1) { throw "Expected one 'mcp-incidentiq release' key, found $($Fpr.Count)" }
    $Fpr = $Fpr[0]
+   $Uids = @(gpg --batch --with-colons --list-keys $Fpr | Where-Object { $_ -like 'uid:*' } |
+       ForEach-Object { ($_ -split ':')[9] })
+   if ($Uids -notcontains "mcp-incidentiq release <$Email>") { throw "The key's UID lacks <$Email>" }
    ```
 
 3. **Upload the public key** to your GitHub account, so the release commits show as Verified:
@@ -313,7 +340,8 @@ branch's workflow can read its secrets. A maintainer with admin rights sets it u
    ```
 
    Then delete your local copy of the secret key (`gpg --batch --yes --delete-secret-keys "$Fpr"`); to rotate,
-   make a new key and repeat steps 2–4, and remove the old public key from your account.
+   make a new key and repeat steps 2–4, and remove the old public key from your account. The key expires two
+   years after you create it; rotate it before then, or the release job stops at "Import release signing key".
 
 5. **Create the release token:** a fine-grained personal access token at
    <https://github.com/settings/personal-access-tokens/new> with resource owner `IIQ-Community`, **only this
@@ -331,17 +359,16 @@ branch's workflow can read its secrets. A maintainer with admin rights sets it u
 If any of these is missing, the release job stops before it publishes anything (`scripts/import-release-key.sh`
 checks the key, its fingerprint and its email, and signs a test commit first).
 
-### Recovering release attestations
+### Release attestations
 
-The attestation steps run after semantic-release has published. If they fail, the release and its tarball
-exist without attestations. Re-attest that release's own assets from `main`:
+The attestation steps run after semantic-release has published, and they attest only the tarball that run
+built. If they fail (a Sigstore outage, say), the job fails and that release stays without attestations:
+`gh attestation verify` reports none for it. There is deliberately no way to attest it later, because a later
+run did not build those bytes and its provenance would say it had. Fix the cause and say so in that release's
+notes; the next release is attested as usual.
 
-```bash
-gh workflow run release.yml --ref main -f attest_tag=v1.2.3
-```
-
-That run downloads the tarball and SBOM from the release and attests them; it does not release again. Its
-provenance names the recovery run, not the original release run, as the builder.
+A manual run (`gh workflow run release.yml --ref main`) releases only what the commits since the last tag call
+for, so with nothing releasable it checks the signing key, the token and the plugins without publishing.
 
 ## Testing
 
