@@ -8,13 +8,9 @@ name: Release
 on:
   push:
     branches: [main]
+  # A manual run on main releases whatever the commits since the last tag call for (often nothing),
+  # which makes it a safe check of the key, the token and the plugins.
   workflow_dispatch:
-    inputs:
-      attest_tag:
-        description: 'Recovery only: re-attest an existing release (e.g. v0.9.0) instead of releasing. Leave empty for a normal run.'
-        required: false
-        default: ''
-        type: string
 
 # No workflow-wide scopes; the release job below asks for exactly what it uses.
 permissions: {}
@@ -30,15 +26,13 @@ jobs:
     # The release environment holds RELEASE_TOKEN and RELEASE_GPG_KEY and only allows refs/heads/main
     # (scripts/setup-github-governance.sh), so a run on any other ref never sees those secrets.
     environment: release
+    # The commit-back, tag, GitHub Release and issue/PR comments all use RELEASE_TOKEN, so the job
+    # token only reads the repository, publishes the package and signs the attestations.
     permissions:
-      contents: write # commit-back, tag, GitHub Release
-      issues: write # semantic-release success/fail comments
-      pull-requests: write # semantic-release success comments
+      contents: read # checkout
       packages: write # publish to GitHub Packages
       id-token: write # sign attestations (Sigstore)
       attestations: write # store attestations
-    env:
-      ATTEST_TAG: ${{ inputs.attest_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,19 +57,15 @@ jobs:
       # --ignore-scripts: no dependency's install script runs in the job that holds the release
       # credentials. (esbuild's postinstall only optimises its binary; build and tests do not need it.)
       - name: Install dependencies
-        if: env.ATTEST_TAG == ''
         run: npm ci --ignore-scripts
 
       - name: Build
-        if: env.ATTEST_TAG == ''
         run: npm run build
 
       - name: Test (release gate)
-        if: env.ATTEST_TAG == ''
         run: npm test
 
       - name: Import release signing key
-        if: env.ATTEST_TAG == ''
         run: bash scripts/import-release-key.sh
         env:
           RELEASE_GPG_KEY: ${{ secrets.RELEASE_GPG_KEY }}
@@ -86,7 +76,6 @@ jobs:
       # version and writes pack/sbom.cdx.json (.releaserc.json exec prepareCmd) before the npm plugin packs
       # pack/*.tgz, so the tarball, the registry copy and the SBOM all carry the released version.
       - name: Semantic Release
-        if: env.ATTEST_TAG == ''
         run: npx semantic-release
         env:
           # RELEASE_TOKEN: a fine-grained PAT (this repo only; contents, issues and pull-requests write)
@@ -100,18 +89,10 @@ jobs:
           GIT_COMMITTER_NAME: semantic-release-bot
           GIT_COMMITTER_EMAIL: ${{ vars.RELEASE_COMMITTER_EMAIL }}
 
-      # Recovery path (workflow_dispatch with attest_tag): when a release was published but its
-      # attestation steps failed, fetch that release's own assets and attest them. The provenance then
-      # names this recovery run as the builder (see CONTRIBUTING > Repository Governance).
-      - name: Download release for re-attestation
-        if: env.ATTEST_TAG != ''
-        run: |
-          set -euo pipefail
-          [[ "$ATTEST_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::attest_tag must look like v1.2.3"; exit 1; }
-          gh release download "$ATTEST_TAG" -p '*.tgz' -p 'sbom.cdx.json' -D pack
-        env:
-          GH_TOKEN: ${{ github.token }}
-
+      # Attest only what this run built: pack/*.tgz exists only when semantic-release published. If an
+      # attestation step fails after publishing, the job fails and that release stays unattested; there
+      # is no re-attest mode, because a later run did not build those bytes (CONTRIBUTING > Release
+      # attestations).
       - name: Attest build provenance
         if: hashFiles('pack/*.tgz') != ''
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
