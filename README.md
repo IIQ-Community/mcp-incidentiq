@@ -495,8 +495,8 @@ We welcome contributions from the K-12 IT community! Please see our [Contributin
 - IDs must be GUIDs (for example `0f8fad5b-d9cb-469f-a165-70867728950e`); find them with the list and
   search tools
 - Booleans and numbers must be JSON booleans and numbers, not strings such as `"false"` or `"20"`
-- Page sizes are whole numbers of at least 1 (`ticket_search` allows up to 100, `asset_search_advanced` and
-  `user_search_advanced` up to 1000), and page indexes are whole numbers starting at 0
+- Page sizes must be at least 1 (`ticket_search` allows up to 100, `asset_search_advanced` and
+  `user_search_advanced` up to 1000), and page indexes start at 0
 
 ## Support
 

@@ -91,12 +91,8 @@ describe('paging bounds (D11)', () => {
       ok: false, message: 'Error: Invalid arguments for asset_get_by_room: pageIndex must be at least 0',
     });
     expect(validateArgs(tool('asset_get_by_room'), { roomId: GUID, pageSize: 5000 })).toMatchObject({ ok: true });
-    expect(validateArgs(tool('ticket_search'), { pageSize: 1.5 })).toEqual({
-      ok: false, message: 'Error: Invalid arguments for ticket_search: pageSize must be a whole number',
-    });
-    expect(validateArgs(tool('ticket_search'), { pageIndex: 0.5 })).toEqual({
-      ok: false, message: 'Error: Invalid arguments for ticket_search: pageIndex must be a whole number',
-    });
+    // Fractions stay valid: handlers round them (issue #98, Codex F1).
+    expect(validateArgs(tool('asset_search_by_tag'), { tagPattern: 'x', pageIndex: 1.9, pageSize: 2.8 })).toMatchObject({ ok: true });
     for (const t of tools) {
       const props = (t.inputSchema.properties ?? {}) as Record<string, any>;
       if (props.pageSize) expect(props.pageSize.minimum, t.name).toBe(1);
