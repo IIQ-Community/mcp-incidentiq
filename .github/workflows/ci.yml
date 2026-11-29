@@ -57,6 +57,11 @@ jobs:
             # The default branch itself was (re)created: scan its whole history.
             range="$PUSH_SHA"
           fi
+          # remerge produces no diff for an octopus merge (3+ parents), so refuse one instead of skipping it.
+          if [ -n "$(git rev-list --min-parents=3 $range)" ]; then
+            echo "::error::Octopus merge in range $range: its changes cannot be secret-scanned"
+            exit 1
+          fi
           rm -f .gitleaks.toml .gitleaksignore
           empty_ignore="$(mktemp -d)"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --ignore-gitleaks-allow \
