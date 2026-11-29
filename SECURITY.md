@@ -1,137 +1,68 @@
 # Security Policy
 
+MCP IncidentIQ connects AI assistants to a school district's IncidentIQ instance, which holds student and staff data. We take vulnerabilities seriously and ask you to report them privately.
+
 ## Supported Versions
 
-Currently supported versions for security updates:
+The project is pre-1.0. Only the **latest 0.x release** receives security fixes; upgrade to it before reporting.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
-| < 0.1.0 | :x:                |
+| Version              | Supported |
+| -------------------- | --------- |
+| Latest 0.x release   | Yes       |
+| Older releases       | No        |
 
 ## Reporting a Vulnerability
 
-We take security vulnerabilities seriously, especially given our work with K-12 educational institutions. Student data privacy and district security are paramount. Please report security vulnerabilities responsibly to help us keep MCP IncidentIQ secure for all school districts.
+**Do not open a public issue, discussion or pull request for a vulnerability.**
 
-### How to Report
+Report it through GitHub's private vulnerability reporting: open this repository's **Security** tab and choose **Report a vulnerability** (or go to `https://github.com/IIQ-Community/mcp-incidentiq/security/advisories/new`). Only the maintainers can see the report.
 
-1. **DO NOT** create a public GitHub issue for security vulnerabilities
-2. Email security concerns to: [security@iiq-community.org]
-3. Include the following information:
-   - Description of the vulnerability
-   - Steps to reproduce the issue
-   - Potential impact
-   - Any suggested fixes (optional)
+Please include:
 
-### What to Expect
+- What the vulnerability is and what it lets an attacker do
+- Steps to reproduce it, with the affected version
+- Any suggested fix (optional)
 
-- **Acknowledgment**: We will acknowledge receipt of your report within 48 hours
-- **Initial Assessment**: Within 7 days, we'll provide an initial assessment
-- **Resolution Timeline**: We aim to resolve critical issues within 30 days
-- **Updates**: We'll keep you informed of our progress
-- **Credit**: We'll credit you (if desired) when the issue is resolved
+Never include real student or staff data, API keys or tenant URLs. Use made-up values.
 
-## Security Best Practices
+### What to expect
 
-When using MCP IncidentIQ in your K-12 district:
+- We aim to acknowledge a report within a week. This is a volunteer project, so we cannot promise faster.
+- We will tell you whether we accept the report, and keep you informed while we fix it.
+- We publish a GitHub Security Advisory with the fix, and credit you if you want.
 
-### API Keys and Credentials
+## Security Practices for Districts
 
-- **Never commit API keys** to version control
-- Use environment variables for sensitive configuration
-- Rotate API keys regularly per district policy
-- Use the principle of least privilege for API access
-- Ensure API keys are tied to service accounts, not personal accounts
-- Follow your district's security policies for credential management
+### API keys
 
-### Environment Configuration
+- Never commit an API key. Keep it in the environment (`IIQ_API_KEY`) or a `.env` file that git ignores.
+- Use a key tied to a service account with the least access the work needs, and rotate it per district policy.
+- An IncidentIQ API key can read student and staff records. Treat it like a password.
+
+### Dependencies
 
 ```bash
-# Good - Use environment variables
-IIQ_API_KEY=your-key-here
+# Check installed dependencies for known vulnerabilities
+npm audit
 
-# Bad - Never hardcode credentials
-const apiKey = "hardcoded-key"; // NEVER DO THIS
+# Apply compatible fixes
+npm audit fix
 ```
 
-### Secure Deployment
+### What the server does to protect data
 
-1. **Use HTTPS** for all API communications
-2. **Validate inputs** to prevent injection attacks
-3. **Keep dependencies updated** - run `yarn audit` regularly
-4. **Use secure headers** in production deployments
-5. **Implement rate limiting** to prevent abuse
+- Logs go to stderr and record only the method, status and a redacted path, never values, bodies or headers.
+- Every tool argument is validated against its schema before a request is made, and IDs in URL paths are encoded.
+- Tools that change IncidentIQ data are marked as write tools, so an MCP client can ask before running them.
 
-### Dependency Management
+### Compliance
+
+Follow your district's data governance policies, FERPA, COPPA and your state's student privacy laws when you deploy this server.
+
+## Release Integrity
+
+Each GitHub Release has the npm tarball, a CycloneDX SBOM and GitHub build-provenance and SBOM attestations. To check a downloaded tarball:
 
 ```bash
-# Check for vulnerabilities
-yarn audit
-
-# Fix vulnerabilities
-yarn audit fix
-
-# Update dependencies
-yarn upgrade-interactive
+gh attestation verify iiq-community-mcp-incidentiq-<version>.tgz --repo IIQ-Community/mcp-incidentiq
 ```
-
-## Security Checklist
-
-Before deploying to production:
-
-- [ ] All API keys are in environment variables
-- [ ] No sensitive data in logs
-- [ ] Dependencies are up to date
-- [ ] Security audit passed (`yarn audit`)
-- [ ] Input validation implemented
-- [ ] Error messages don't expose sensitive information
-- [ ] Rate limiting configured
-- [ ] HTTPS enforced
-- [ ] Access controls implemented
-- [ ] Audit logging enabled
-
-## Known Security Considerations
-
-### MCP Protocol
-
-- The MCP server runs with the permissions of the user
-- Ensure proper access controls on the server host
-- Validate all tool inputs before processing
-
-### IncidentIQ API
-
-- API keys have full access to your district's IncidentIQ instance
-- Implement proper access controls in your deployment
-- Monitor API usage for anomalies
-- Be aware that API access includes student and staff data
-- Follow district data governance policies
-
-## Security Updates
-
-Stay informed about security updates:
-
-1. Watch this repository for security advisories
-2. Enable GitHub security alerts
-3. Subscribe to release notifications
-4. Review the CHANGELOG for security fixes
-
-## Compliance
-
-This project aims to follow security best practices for K-12 education:
-
-- **FERPA Compliance**: Protect student educational records
-- **COPPA Compliance**: Safeguard data for students under 13
-- **State Privacy Laws**: Follow your state's student privacy regulations
-- **OWASP Top 10**: Awareness of common vulnerabilities
-- **District Policies**: Align with local security requirements
-- **Regular security reviews**: Continuous improvement
-- **Dependency scanning**: Keep libraries up to date
-
-## Contact
-
-For security concerns, contact:
-- Security Email: [security@iiq-community.org]
-- GitHub Security Advisory: Use private reporting
-- Project Maintainers: See [CONTRIBUTING.md](CONTRIBUTING.md)
-
-Thank you for helping keep MCP IncidentIQ secure!

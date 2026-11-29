@@ -15,7 +15,13 @@ Thank you for your interest in contributing to MCP IncidentIQ! This document pro
 
 ## Code of Conduct
 
-Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md) to ensure a welcoming environment for all contributors.
+Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md) (the Contributor Covenant 2.1) to ensure a welcoming environment for all contributors.
+
+The IIQ Community exists to help K-12 school districts that use IncidentIQ. Educators, IT staff and developers from many districts share tools and knowledge here, so in this project we also expect contributors to:
+
+- Never post student or staff data (names, IDs, emails, ticket contents) in issues, pull requests, logs or test fixtures. Use made-up values; FERPA and COPPA apply.
+- Report security problems privately (see [SECURITY.md](SECURITY.md)), never in a public issue.
+- Not use project spaces to promote commercial products without community consent.
 
 ## Getting Started
 
