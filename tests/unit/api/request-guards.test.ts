@@ -36,10 +36,7 @@ beforeEach(() => {
     hits.push({ url: request.url, body });
     return HttpResponse.json(PAGE);
   };
-  server.use(
-    http.post('https://test.incidentiq.com/*', record),
-    http.get('https://test.incidentiq.com/*', record),
-  );
+  server.use(http.post('https://test.incidentiq.com/*', record), http.get('https://test.incidentiq.com/*', record));
 });
 
 describe('FilterByProduct: false guard', () => {
@@ -54,9 +51,9 @@ describe('FilterByProduct: false guard', () => {
   });
 
   it.each(['false', 'False', 'FALSE'])('refuses the string form %j', async (value) => {
-    await expect(
-      client.request({ method: 'POST', url: '/users', data: { FilterByProduct: value } }),
-    ).rejects.toThrow(/FilterByProduct/);
+    await expect(client.request({ method: 'POST', url: '/users', data: { FilterByProduct: value } })).rejects.toThrow(
+      /FilterByProduct/,
+    );
     expect(hits).toHaveLength(0);
   });
 
@@ -77,12 +74,24 @@ describe('FilterByProduct: false guard', () => {
   it.each([
     ['Buffer', () => Buffer.from(JSON.stringify({ FilterByProduct: false }))],
     ['Uint8Array', () => new TextEncoder().encode(JSON.stringify({ FilterByProduct: false }))],
-    ['FormData', () => { const form = new FormData(); form.append('FilterByProduct', 'false'); return form; }],
+    [
+      'FormData',
+      () => {
+        const form = new FormData();
+        form.append('FilterByProduct', 'false');
+        return form;
+      },
+    ],
     ['URLSearchParams', () => new URLSearchParams({ FilterByProduct: 'false' })],
     // axios sends a non-Buffer view's WHOLE backing buffer, so a 1-byte view still sends the full JSON.
-    ['partial Uint8Array view', () => new Uint8Array(new TextEncoder().encode(JSON.stringify({ FilterByProduct: false })).buffer, 0, 1)],
+    [
+      'partial Uint8Array view',
+      () => new Uint8Array(new TextEncoder().encode(JSON.stringify({ FilterByProduct: false })).buffer, 0, 1),
+    ],
   ])('refuses a %s body carrying FilterByProduct false', async (_kind, makeBody) => {
-    await expect(client.request({ method: 'POST', url: '/tickets', data: makeBody() })).rejects.toThrow(/FilterByProduct/);
+    await expect(client.request({ method: 'POST', url: '/tickets', data: makeBody() })).rejects.toThrow(
+      /FilterByProduct/,
+    );
     expect(hits).toHaveLength(0);
   });
 
@@ -155,8 +164,14 @@ describe('/services path guard', () => {
 
   it('refuses to follow a redirect into /services (the target receives nothing)', async () => {
     server.use(
-      http.get(`${BASE}/redirects-away`, () =>
-        new HttpResponse(null, { status: 302, headers: { Location: 'https://test.incidentiq.com/services/tickets' } })),
+      http.get(
+        `${BASE}/redirects-away`,
+        () =>
+          new HttpResponse(null, {
+            status: 302,
+            headers: { Location: 'https://test.incidentiq.com/services/tickets' },
+          }),
+      ),
     );
     const client = new IncidentIQClient(BASE, 'test-api-key');
     await expect(client.request({ method: 'GET', url: '/redirects-away' })).rejects.toThrow(/\/services/);
@@ -165,14 +180,27 @@ describe('/services path guard', () => {
 
   it('keeps the redirect check when a caller supplies its own beforeRedirect, and still runs the caller hook', async () => {
     server.use(
-      http.get(`${BASE}/redirects-away`, () =>
-        new HttpResponse(null, { status: 302, headers: { Location: 'https://test.incidentiq.com/services/tickets' } })),
-      http.get(`${BASE}/moved`, () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/tickets/statuses` } })),
+      http.get(
+        `${BASE}/redirects-away`,
+        () =>
+          new HttpResponse(null, {
+            status: 302,
+            headers: { Location: 'https://test.incidentiq.com/services/tickets' },
+          }),
+      ),
+      http.get(
+        `${BASE}/moved`,
+        () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/tickets/statuses` } }),
+      ),
     );
     const client = new IncidentIQClient(BASE, 'test-api-key');
     const seen: string[] = [];
-    const beforeRedirect = (options: Record<string, unknown>) => { seen.push(String(options.path)); };
-    await expect(client.request({ method: 'GET', url: '/redirects-away', beforeRedirect })).rejects.toThrow(/\/services/);
+    const beforeRedirect = (options: Record<string, unknown>) => {
+      seen.push(String(options.path));
+    };
+    await expect(client.request({ method: 'GET', url: '/redirects-away', beforeRedirect })).rejects.toThrow(
+      /\/services/,
+    );
     expect(hits.filter((hit) => new URL(hit.url).pathname.startsWith('/services'))).toHaveLength(0);
     await client.request({ method: 'GET', url: '/moved', beforeRedirect });
     expect(seen).toEqual(['/api/v1.0/tickets/statuses']);
@@ -180,7 +208,10 @@ describe('/services path guard', () => {
 
   it('still follows an ordinary redirect within /api/v1.0', async () => {
     server.use(
-      http.get(`${BASE}/moved`, () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/tickets/statuses` } })),
+      http.get(
+        `${BASE}/moved`,
+        () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/tickets/statuses` } }),
+      ),
     );
     const client = new IncidentIQClient(BASE, 'test-api-key');
     await client.request({ method: 'GET', url: '/moved' });

@@ -1,9 +1,9 @@
 /**
  * ENHANCED PARTS TOOLS - Based on Swagger Analysis
- * 
+ *
  * Parts API enables K-12 device repair inventory management
  * Critical for Chromebook repairs and 1:1 device maintenance
- * 
+ *
  * 12+ endpoints discovered from Swagger documentation
  */
 
@@ -49,39 +49,51 @@ function dayBound(name: string, value: unknown): { day?: string; error?: string 
   const text = String(value);
   // getTime() is NaN for an out-of-range month/day, where toISOString() would throw.
   const parsed = new Date(`${text}T00:00:00Z`);
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(text);
+  const valid =
+    /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(text);
   return valid ? { day: day(text) } : { error: `Error: ${name} must be a date in YYYY-MM-DD form (got "${text}").` };
 }
 
 /** Parts for one device family, matched by name (live parts carry no DeviceType/Category). */
-async function deviceParts(client: IncidentIQClient, device: 'chromebook' | 'ipad', label: string, args: any): Promise<ToolResult> {
+async function deviceParts(
+  client: IncidentIQClient,
+  device: 'chromebook' | 'ipad',
+  label: string,
+  args: any,
+): Promise<ToolResult> {
   const { items, truncated } = await listParts(client);
-  const deviceMatches = items.filter((part) =>
-    matchesText(device, part.DeviceType, part.Name) &&
-    matchesText(args.model, part.Name, part.Description) &&
-    matchesText(args.category, part.Category, part.Name)
+  const deviceMatches = items.filter(
+    (part) =>
+      matchesText(device, part.DeviceType, part.Name) &&
+      matchesText(args.model, part.Name, part.Description) &&
+      matchesText(args.category, part.Category, part.Name),
   );
 
   if (deviceMatches.length === 0) {
     return withTruncationNote(truncated, {
-      content: [{
-        type: 'text',
-        text: `No ${label} parts found.`,
-      }],
+      content: [
+        {
+          type: 'text',
+          text: `No ${label} parts found.`,
+        },
+      ],
     });
   }
 
   // No category heading: live parts carry no Category, so every part would land under "Other".
-  const rows = deviceMatches.map((part) =>
-    `• ${part.Name || part.PartNumber} - Stock: ${part.QuantityOnHand || 0} - $${part.StandardCostEach ?? 'N/A'}`
+  const rows = deviceMatches.map(
+    (part) =>
+      `• ${part.Name || part.PartNumber} - Stock: ${part.QuantityOnHand || 0} - $${part.StandardCostEach ?? 'N/A'}`,
   );
   const output = `${label} Parts (${deviceMatches.length}):\n\n${rows.join('\n')}`;
 
   return withTruncationNote(truncated, {
-    content: [{
-      type: 'text',
-      text: output,
-    }],
+    content: [
+      {
+        type: 'text',
+        text: output,
+      },
+    ],
   });
 }
 
@@ -144,7 +156,8 @@ export const partsTools: ToolDefinition[] = [
   // Core Operations
   {
     name: 'parts_get_all',
-    description: 'List every part in inventory with stock, cost and supplier (reads all of GET /parts, 25 per page by default)',
+    description:
+      'List every part in inventory with stock, cost and supplier (reads all of GET /parts, 25 per page by default)',
     inputSchema: {
       type: 'object',
       properties: { ...PAGE_PROPS },
@@ -208,7 +221,8 @@ export const partsTools: ToolDefinition[] = [
   // Inventory Management
   {
     name: 'parts_check_stock',
-    description: 'Check quantity on hand: one part (GET /parts/{id}) or every part (all of GET /parts, 25 per page by default)',
+    description:
+      'Check quantity on hand: one part (GET /parts/{id}) or every part (all of GET /parts, 25 per page by default)',
     inputSchema: {
       type: 'object',
       properties: {
@@ -264,7 +278,7 @@ export const partsTools: ToolDefinition[] = [
       required: ['supplierId'],
     },
   },
-  
+
   // Purchase Orders
   {
     name: 'parts_get_orders',
@@ -348,7 +362,6 @@ export const partsTools: ToolDefinition[] = [
 ];
 
 export async function handlePartsTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
-  
   try {
     switch (name) {
       case 'parts_get_all': {
@@ -367,12 +380,13 @@ export async function handlePartsTool(name: string, args: any, client: IncidentI
       case 'parts_search': {
         // Live parts carry only Name/cost/stock/supplier; Category/DeviceType/Description are matched when present.
         const { items, truncated } = await listParts(client);
-        const matched = items.filter((part) =>
-          matchesText(args.searchText, part.Name, part.PartNumber, part.Description) &&
-          matchesText(args.category, part.Category, part.Name) &&
-          matchesText(args.deviceType, part.DeviceType, part.Name) &&
-          (!args.supplierId || part.StandardSupplierId === args.supplierId) &&
-          (!args.lowStock || isLowStock(part))
+        const matched = items.filter(
+          (part) =>
+            matchesText(args.searchText, part.Name, part.PartNumber, part.Description) &&
+            matchesText(args.category, part.Category, part.Name) &&
+            matchesText(args.deviceType, part.DeviceType, part.Name) &&
+            (!args.supplierId || part.StandardSupplierId === args.supplierId) &&
+            (!args.lowStock || isLowStock(part)),
         );
         return formatListPage({
           rows: matched,
@@ -388,9 +402,10 @@ export async function handlePartsTool(name: string, args: any, client: IncidentI
       case 'parts_get_details': {
         const part = await getItem<Part>(client, `/parts/${pathSegment(args.partId)}`);
         return {
-          content: [{
-            type: 'text',
-            text: `Part Details:
+          content: [
+            {
+              type: 'text',
+              text: `Part Details:
 Name: ${part.Name}
 Stock: ${part.QuantityOnHand ?? 0}
 Cost: $${part.StandardCostEach ?? 'N/A'}
@@ -398,21 +413,24 @@ Supplier: ${part.StandardSupplier?.Name || 'N/A'}
 Created: ${part.CreatedDate || 'N/A'}
 Modified: ${part.ModifiedDate || 'N/A'}
 ID: ${part.PartId}`,
-          }],
+            },
+          ],
         };
       }
 
       case 'parts_get_supplier_details': {
         const supplier = await getItem<PartSupplier>(client, `/parts/suppliers/${pathSegment(args.supplierId)}`);
         return {
-          content: [{
-            type: 'text',
-            text: `Supplier Details:
+          content: [
+            {
+              type: 'text',
+              text: `Supplier Details:
 Name: ${supplier.Name}
 Created: ${supplier.CreatedDate || 'N/A'}
 Modified: ${supplier.ModifiedDate || 'N/A'}
 ID: ${supplier.PartSupplierId}`,
-          }],
+            },
+          ],
         };
       }
 
@@ -420,10 +438,12 @@ ID: ${supplier.PartSupplierId}`,
         if (args.partId) {
           const part = await getItem<Part>(client, `/parts/${pathSegment(args.partId)}`);
           return {
-            content: [{
-              type: 'text',
-              text: `Stock for ${part.Name}: ${part.QuantityOnHand ?? 0} on hand (ID: ${part.PartId})`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `Stock for ${part.Name}: ${part.QuantityOnHand ?? 0} on hand (ID: ${part.PartId})`,
+              },
+            ],
           };
         }
         const { items, truncated } = await listParts(client);
@@ -443,31 +463,35 @@ ID: ${supplier.PartSupplierId}`,
           method: 'GET',
           url: '/parts/suppliers',
         });
-        
+
         const suppliers = Array.isArray(response) ? response : response?.Items || [];
-        
+
         if (suppliers.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: 'No suppliers found.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No suppliers found.',
+              },
+            ],
           };
         }
-        
+
         // Live suppliers carry only Name, PartSupplierId and dates (verified 2026-11-07): no contact fields.
-        const supplierList = suppliers.map((supplier: PartSupplier) =>
-          `• ${supplier.Name}\n  ID: ${supplier.PartSupplierId}`
-        ).join('\n\n');
-        
+        const supplierList = suppliers
+          .map((supplier: PartSupplier) => `• ${supplier.Name}\n  ID: ${supplier.PartSupplierId}`)
+          .join('\n\n');
+
         return {
-          content: [{
-            type: 'text',
-            text: `Suppliers (${suppliers.length}):\n\n${supplierList}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Suppliers (${suppliers.length}):\n\n${supplierList}`,
+            },
+          ],
         };
       }
-      
+
       case 'parts_get_orders': {
         const from = dayBound('dateFrom', args.dateFrom);
         const to = dayBound('dateTo', args.dateTo);
@@ -477,9 +501,11 @@ ID: ${supplier.PartSupplierId}`,
         const status = typeof args.status === 'string' ? args.status.trim().toLowerCase() : '';
         const orders = items.filter((order) => {
           const created = day(order.CreatedDate);
-          return (!status || orderStatus(order).toLowerCase() === status) &&
+          return (
+            (!status || orderStatus(order).toLowerCase() === status) &&
             (from.day === undefined || (created !== undefined && created >= from.day)) &&
-            (to.day === undefined || (created !== undefined && created <= to.day));
+            (to.day === undefined || (created !== undefined && created <= to.day))
+          );
         });
         return formatListPage({
           rows: orders,
@@ -502,60 +528,69 @@ ID: ${supplier.PartSupplierId}`,
 
       case 'parts_get_low_stock': {
         const { items, truncated } = await listParts(client);
-        const lowStockParts = items.filter((part) =>
-          isLowStock(part) &&
-          matchesText(args.category, part.Name) &&
-          (!args.critical || part.QuantityOnHand === 0)
+        const lowStockParts = items.filter(
+          (part) =>
+            isLowStock(part) && matchesText(args.category, part.Name) && (!args.critical || part.QuantityOnHand === 0),
         );
 
         if (lowStockParts.length === 0) {
           return withTruncationNote(truncated, {
-            content: [{
-              type: 'text',
-              text: 'No parts are currently low on stock.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No parts are currently low on stock.',
+              },
+            ],
           });
         }
 
         return withTruncationNote(truncated, {
-          content: [{
-            type: 'text',
-            text: `Low Stock Parts (${lowStockParts.length}):\n\n${lowStockParts.map(renderPart).join('\n\n')}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Low Stock Parts (${lowStockParts.length}):\n\n${lowStockParts.map(renderPart).join('\n\n')}`,
+            },
+          ],
         });
       }
 
       case 'parts_find_by_number': {
         // Live parts have no PartNumber field; the part's Name is its identifier there.
-        const wanted = String(args.partNumber ?? '').trim().toLowerCase();
+        const wanted = String(args.partNumber ?? '')
+          .trim()
+          .toLowerCase();
         const { items, truncated } = await listParts(client);
-        const parts = items.filter((p: Part) =>
-          p.PartNumber?.toLowerCase() === wanted || p.Name?.toLowerCase() === wanted
+        const parts = items.filter(
+          (p: Part) => p.PartNumber?.toLowerCase() === wanted || p.Name?.toLowerCase() === wanted,
         );
 
         if (parts.length === 0) {
           return withTruncationNote(truncated, {
-            content: [{
-              type: 'text',
-              text: `No part found with number: ${args.partNumber}`,
-            }],
+            content: [
+              {
+                type: 'text',
+                text: `No part found with number: ${args.partNumber}`,
+              },
+            ],
           });
         }
-        
+
         const part = parts[0];
         return withTruncationNote(truncated, {
-          content: [{
-            type: 'text',
-            text: `Part Found:
+          content: [
+            {
+              type: 'text',
+              text: `Part Found:
 Name: ${part.Name}${part.PartNumber ? `\nPart Number: ${part.PartNumber}` : ''}
 Stock: ${part.QuantityOnHand || 0}
 Cost: $${part.StandardCostEach}
 Supplier: ${part.StandardSupplier?.Name || 'N/A'}
 ID: ${part.PartId}`,
-          }],
+            },
+          ],
         });
       }
-      
+
       default:
         return errorResult(`Error: Unknown enhanced parts tool "${name}".`);
     }
@@ -563,11 +598,13 @@ ID: ${part.PartId}`,
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('chromebook') || name.includes('ipad')) {
-        return errorResult('Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.');
+        return errorResult(
+          'Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.',
+        );
       }
       return notFoundResult('Part or resource not found.', error, recordPath(name, args));
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }

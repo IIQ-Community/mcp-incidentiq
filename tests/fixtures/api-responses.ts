@@ -16,8 +16,8 @@ export const mockTickets: IIQTicket[] = [
   {
     TicketId: 'ticket-1',
     TicketNumber: 10001,
-    Subject: 'Chromebook won\'t turn on',
-    Description: 'Student\'s Chromebook in room 203 is not powering on',
+    Subject: "Chromebook won't turn on",
+    Description: "Student's Chromebook in room 203 is not powering on",
     StatusId: '1',
     StatusName: 'Open',
     PriorityId: '2',

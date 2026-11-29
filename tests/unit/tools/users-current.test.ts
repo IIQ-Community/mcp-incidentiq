@@ -32,7 +32,7 @@ function recordRequests(paths: string[], user: object | null = null) {
       paths.push(path);
       if (user && path === `/api/v1.0/users/${OWNER_ID}`) return HttpResponse.json({ Item: user });
       return new HttpResponse(null, { status: 404 });
-    })
+    }),
   );
 }
 

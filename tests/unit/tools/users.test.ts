@@ -11,16 +11,16 @@ afterAll(() => server.close());
 describe('User Tools', () => {
   describe('Tool Definitions', () => {
     it('should define all expected user tools', () => {
-      const toolNames = userTools.map(t => t.name);
-      
+      const toolNames = userTools.map((t) => t.name);
+
       expect(toolNames).toContain('user_search_advanced');
       expect(toolNames).toContain('user_get_details');
       expect(toolNames).toContain('user_get_all_agents');
     });
 
     it('should have proper input schemas', () => {
-      const searchTool = userTools.find(t => t.name === 'user_search_advanced');
-      
+      const searchTool = userTools.find((t) => t.name === 'user_search_advanced');
+
       expect(searchTool?.inputSchema.properties).toHaveProperty('searchText');
       expect(searchTool?.inputSchema.properties).toHaveProperty('userType');
       expect(searchTool?.inputSchema.properties).toHaveProperty('grade');
@@ -31,9 +31,13 @@ describe('User Tools', () => {
   describe('handleUserTool', () => {
     describe('user_search_advanced', () => {
       it('should search users with text filter', async () => {
-        const result = await handleUserTool('user_search_advanced', {
-          searchText: 'jane',
-        }, testClient());
+        const result = await handleUserTool(
+          'user_search_advanced',
+          {
+            searchText: 'jane',
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
         expect(result.content[0].text).toContain('Found');
@@ -42,28 +46,40 @@ describe('User Tools', () => {
       });
 
       it('should handle empty search results', async () => {
-        const result = await handleUserTool('user_search_advanced', {
-          searchText: 'nonexistent',
-        }, testClient());
+        const result = await handleUserTool(
+          'user_search_advanced',
+          {
+            searchText: 'nonexistent',
+          },
+          testClient(),
+        );
 
         expect(result.content[0].text).toContain('No users found');
       });
 
       it('should apply user type filter', async () => {
-        const result = await handleUserTool('user_search_advanced', {
-          userType: 'Staff',
-        }, testClient());
+        const result = await handleUserTool(
+          'user_search_advanced',
+          {
+            userType: 'Staff',
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
         expect(result.content[0].text).toContain('Found');
       });
 
       it('should handle pagination parameters', async () => {
-        const result = await handleUserTool('user_search_advanced', {
-          searchText: 'user',
-          pageSize: 5,
-          pageIndex: 0,
-        }, testClient());
+        const result = await handleUserTool(
+          'user_search_advanced',
+          {
+            searchText: 'user',
+            pageSize: 5,
+            pageIndex: 0,
+          },
+          testClient(),
+        );
 
         expect(result.content[0].type).toBe('text');
       });
@@ -75,8 +91,18 @@ describe('User Tools', () => {
         server.use(http.get(`https://test.incidentiq.com/api/v1.0/users/${USER_ID}`, () => HttpResponse.json(body)));
 
       it('renders the user in a GET /users/{id} Item', async () => {
-        answer({ Item: { UserId: USER_ID, FirstName: 'Ada', LastName: 'Teacher', Email: 'ada@example.test', LocationName: 'Golden School', IsActive: true } });
-        const text = (await handleUserTool('user_get_details', { userId: USER_ID }, testClient())).content[0].text as string;
+        answer({
+          Item: {
+            UserId: USER_ID,
+            FirstName: 'Ada',
+            LastName: 'Teacher',
+            Email: 'ada@example.test',
+            LocationName: 'Golden School',
+            IsActive: true,
+          },
+        });
+        const text = (await handleUserTool('user_get_details', { userId: USER_ID }, testClient())).content[0]
+          .text as string;
         expect(text).toMatch(/^User Details:\nName: Ada Teacher/);
         expect(text).toContain('Email: ada@example.test');
         expect(text).toContain('Location: Golden School');
@@ -84,12 +110,15 @@ describe('User Tools', () => {
       });
 
       // Codex review: an envelope with no user record is not a user (was "Name: undefined undefined").
-      it.each([[{}], [{ Item: null }], [{ Success: false, Data: null }]])('answers "User not found." for %j', async (body) => {
-        answer(body);
-        const result = await handleUserTool('user_get_details', { userId: USER_ID }, testClient());
-        expect(result.content[0].text).toBe('User not found.');
-        expect(result.isError).toBeUndefined();
-      });
+      it.each([[{}], [{ Item: null }], [{ Success: false, Data: null }]])(
+        'answers "User not found." for %j',
+        async (body) => {
+          answer(body);
+          const result = await handleUserTool('user_get_details', { userId: USER_ID }, testClient());
+          expect(result.content[0].text).toBe('User not found.');
+          expect(result.isError).toBeUndefined();
+        },
+      );
 
       it.each([[{}], [{ Item: null }]])('user_get_current flags %j as a failure', async (body) => {
         answer(body);
@@ -107,9 +136,11 @@ describe('User Tools', () => {
       ])('user_get_current reports %s', async (_label, redirect, isError) => {
         const BASE = 'https://test.incidentiq.com/api/v1.0';
         server.use(
-          http.get(`${BASE}/users/${USER_ID}`, () => redirect
-            ? new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })
-            : HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+          http.get(`${BASE}/users/${USER_ID}`, () =>
+            redirect
+              ? new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })
+              : HttpResponse.json({ Message: 'nope' }, { status: 404 }),
+          ),
           http.get(`${BASE}/elsewhere`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })),
         );
         const client = testClient();
@@ -147,9 +178,13 @@ describe('User Tools', () => {
 
       it('should handle API errors gracefully', async () => {
         // Test with valid tool name but potentially failing API call
-        const result = await handleUserTool('user_search_advanced', {
-          searchText: 'test',
-        }, testClient());
+        const result = await handleUserTool(
+          'user_search_advanced',
+          {
+            searchText: 'test',
+          },
+          testClient(),
+        );
 
         // Should still return a result even if API fails
         expect(result.content).toBeDefined();
@@ -174,18 +209,20 @@ describe('IIQ paging via the $p/$s query (#94)', () => {
           ItemCount: items.length,
           Paging: { PageIndex: p, PageSize: s, PageCount: Math.ceil(users.length / s), TotalRows: users.length },
         });
-      })
+      }),
     );
   });
 
   it('user_search_advanced returns the requested page', async () => {
-    const text = (await handleUserTool('user_search_advanced', { pageIndex: 1, pageSize: 50 }, testClient())).content[0].text as string;
+    const text = (await handleUserTool('user_search_advanced', { pageIndex: 1, pageSize: 50 }, testClient())).content[0]
+      .text as string;
     expect(text).toMatch(/• User 50\n/);
     expect(text).not.toMatch(/• User 0\n/);
   });
 
   it('user_search_advanced reports the server total (Paging.TotalRows) and page count', async () => {
-    const text = (await handleUserTool('user_search_advanced', { pageIndex: 1, pageSize: 50 }, testClient())).content[0].text as string;
+    const text = (await handleUserTool('user_search_advanced', { pageIndex: 1, pageSize: 50 }, testClient())).content[0]
+      .text as string;
     expect(text).toContain('Found 250 users');
     expect(text).toContain('Page 2 of 5');
   });
@@ -208,16 +245,25 @@ describe('user_search_advanced text search', () => {
     const seen: URL[] = [];
     server.use(
       http.post('https://test.incidentiq.com/api/v1.0/users', () =>
-        HttpResponse.json({ Items: [{ UserId: 'wrong', Name: 'Unfiltered Person' }], ItemCount: 1, Paging: { TotalRows: 20000 } })
+        HttpResponse.json({
+          Items: [{ UserId: 'wrong', Name: 'Unfiltered Person' }],
+          ItemCount: 1,
+          Paging: { TotalRows: 20000 },
+        }),
       ),
       http.get('https://test.incidentiq.com/api/v1.0/users/search/:term', ({ request, params }) => {
         seen.push(new URL(request.url));
         const items = params.term === 'Rivera' ? [{ UserId: 'u-1', Name: 'Sam Rivera', IsActive: true }] : [];
-        return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { PageIndex: 0, PageSize: 25, PageCount: 1, TotalRows: items.length } });
-      })
+        return HttpResponse.json({
+          Items: items,
+          ItemCount: items.length,
+          Paging: { PageIndex: 0, PageSize: 25, PageCount: 1, TotalRows: items.length },
+        });
+      }),
     );
 
-    const text = (await handleUserTool('user_search_advanced', { searchText: 'Rivera', pageSize: 25 }, testClient())).content[0].text as string;
+    const text = (await handleUserTool('user_search_advanced', { searchText: 'Rivera', pageSize: 25 }, testClient()))
+      .content[0].text as string;
 
     expect(text).toContain('Sam Rivera');
     expect(text).not.toContain('Unfiltered Person');
@@ -229,10 +275,12 @@ describe('user_search_advanced text search', () => {
 describe('user_quick_search query values', () => {
   it('sends q and limit as encoded query params, so a value cannot add a parameter', async () => {
     const urls: URL[] = [];
-    server.use(http.get('https://test.incidentiq.com/api/v1.0/users/quick', ({ request }) => {
-      urls.push(new URL(request.url));
-      return HttpResponse.json({ Items: [] });
-    }));
+    server.use(
+      http.get('https://test.incidentiq.com/api/v1.0/users/quick', ({ request }) => {
+        urls.push(new URL(request.url));
+        return HttpResponse.json({ Items: [] });
+      }),
+    );
     await handleUserTool('user_quick_search', { query: 'a&b', limit: '5&admin=1' }, testClient());
     expect(urls).toHaveLength(1);
     expect(urls[0].searchParams.get('q')).toBe('a&b');

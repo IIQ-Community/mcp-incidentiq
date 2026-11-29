@@ -23,13 +23,12 @@ export class MCPTestClient {
       },
       {
         capabilities: {},
-      }
+      },
     );
   }
 
   async connect(): Promise<void> {
-    const serverPath = this.options.serverPath || 
-      path.join(process.cwd(), 'dist', 'index.js');
+    const serverPath = this.options.serverPath || path.join(process.cwd(), 'dist', 'index.js');
 
     const env = {
       ...process.env,
@@ -72,10 +71,13 @@ export class MCPTestClient {
       throw new Error('Client not connected');
     }
 
-    const response = await this.client.request({
-      method: 'tools/list',
-      params: {},
-    }, {} as any);
+    const response = await this.client.request(
+      {
+        method: 'tools/list',
+        params: {},
+      },
+      {} as any,
+    );
 
     return (response as any).tools;
   }
@@ -85,13 +87,16 @@ export class MCPTestClient {
       throw new Error('Client not connected');
     }
 
-    const response = await this.client.request({
-      method: 'tools/call',
-      params: {
-        name,
-        arguments: args,
+    const response = await this.client.request(
+      {
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+        },
       },
-    }, {} as any);
+      {} as any,
+    );
 
     return (response as any).content;
   }

@@ -1,0 +1,6 @@
+# Prettier formats only the globs in package.json ("format"); this is a backstop for editor format-on-save.
+dist/
+coverage/
+context/
+node_modules/
+*.snap

@@ -1,9 +1,9 @@
 /**
  * ENHANCED ISSUES TOOLS - Based on Swagger Analysis
- * 
+ *
  * Issues API provides categorization and classification for tickets
  * Critical for organizing K-12 IT support and routing to teams
- * 
+ *
  * 9+ endpoints discovered from Swagger documentation
  */
 
@@ -12,14 +12,24 @@ import { recordPath } from './metadata.js';
 import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import {
-  IIQ_LIST_BODY, formatListPage, iiqListAll, mapLimit, matchesText, normalizePageIndex, normalizePageSize, withTruncationNote,
+  IIQ_LIST_BODY,
+  formatListPage,
+  iiqListAll,
+  mapLimit,
+  matchesText,
+  normalizePageIndex,
+  normalizePageSize,
+  withTruncationNote,
 } from '../api/paging.js';
 
 /**
  * Reads every issue type. POST /issues/types ignores body SearchText, the keyword facet and body
  * PageIndex (verified 2026-11-06), so issue types are paged via $p/$s and filtered client-side.
  */
-async function listIssueTypes(client: IncidentIQClient, includeDeleted = false): Promise<{ items: IssueType[]; truncated: boolean }> {
+async function listIssueTypes(
+  client: IncidentIQClient,
+  includeDeleted = false,
+): Promise<{ items: IssueType[]; truncated: boolean }> {
   const body = { ...IIQ_LIST_BODY, OnlyShowDeleted: includeDeleted };
   return iiqListAll<IssueType>(client, '/issues/types', { pageSize: 2000, body });
 }
@@ -37,19 +47,33 @@ function nameHasAny(issue: { Name?: string }, words: string[]): boolean {
  * group) so a group's rows stay together across pages, then each group gets a `Heading:` line.
  */
 function groupedIssuePage(
-  rows: IssueType[], groupOf: (issue: IssueType) => string, groups: string[],
-  args: { pageIndex?: number; pageSize?: number }, noun: string, emptyText: string, truncated: boolean
+  rows: IssueType[],
+  groupOf: (issue: IssueType) => string,
+  groups: string[],
+  args: { pageIndex?: number; pageSize?: number },
+  noun: string,
+  emptyText: string,
+  truncated: boolean,
 ) {
   const order = (issue: IssueType) => groups.indexOf(groupOf(issue));
-  const sorted = rows.map((issue, i) => ({ issue, i })).sort((a, b) => order(a.issue) - order(b.issue) || a.i - b.i).map((x) => x.issue);
+  const sorted = rows
+    .map((issue, i) => ({ issue, i }))
+    .sort((a, b) => order(a.issue) - order(b.issue) || a.i - b.i)
+    .map((x) => x.issue);
   return formatListPage({
-    rows: sorted, pageIndex: args.pageIndex, pageSize: args.pageSize || 25, noun, emptyText, truncated,
+    rows: sorted,
+    pageIndex: args.pageIndex,
+    pageSize: args.pageSize || 25,
+    noun,
+    emptyText,
+    truncated,
     render: (issue) => `  • ${issue.Name}`,
-    renderPage: (page) => groups
-      .map((group) => ({ group, items: page.filter((issue) => groupOf(issue) === group) }))
-      .filter(({ items }) => items.length > 0)
-      .map(({ group, items }) => `${group}:\n${items.map((issue) => `  • ${issue.Name}`).join('\n')}`)
-      .join('\n\n'),
+    renderPage: (page) =>
+      groups
+        .map((group) => ({ group, items: page.filter((issue) => groupOf(issue) === group) }))
+        .filter(({ items }) => items.length > 0)
+        .map(({ group, items }) => `${group}:\n${items.map((issue) => `  • ${issue.Name}`).join('\n')}`)
+        .join('\n\n'),
   });
 }
 
@@ -116,11 +140,22 @@ interface IssueDetail {
 const SITE_ISSUE_LOOKUPS_IN_FLIGHT = 4;
 
 /** `• Name (Category)` for one site issue; falls back to the IssueId when the lookup fails or has no Name. */
-async function siteIssueLine(client: IncidentIQClient, issueId: string): Promise<{ line: string; named: boolean; failed: boolean }> {
+async function siteIssueLine(
+  client: IncidentIQClient,
+  issueId: string,
+): Promise<{ line: string; named: boolean; failed: boolean }> {
   try {
-    const response = await client.request<{ Item?: IssueDetail } & IssueDetail>({ method: 'GET', url: `/issues/${pathSegment(issueId)}` });
+    const response = await client.request<{ Item?: IssueDetail } & IssueDetail>({
+      method: 'GET',
+      url: `/issues/${pathSegment(issueId)}`,
+    });
     const issue = response?.Item ?? response;
-    if (issue?.Name) return { line: `• ${issue.Name}${issue.IssueCategoryName ? ` (${issue.IssueCategoryName})` : ''}`, named: true, failed: false };
+    if (issue?.Name)
+      return {
+        line: `• ${issue.Name}${issue.IssueCategoryName ? ` (${issue.IssueCategoryName})` : ''}`,
+        named: true,
+        failed: false,
+      };
   } catch {
     // One failed lookup must not fail the page; the IssueId still identifies the row, and the
     // page footer counts the misses so a systemic failure (e.g. 401) is not silent.
@@ -133,7 +168,8 @@ export const issuesTools: ToolDefinition[] = [
   // Core Operations
   {
     name: 'issues_get_site_issues',
-    description: 'List the issues enabled for this site, 25 per page by default: reads GET /issues/site (issue IDs only) and, for the rows on the requested page, GET /issues/{IssueId} for each name and category',
+    description:
+      'List the issues enabled for this site, 25 per page by default: reads GET /issues/site (issue IDs only) and, for the rows on the requested page, GET /issues/{IssueId} for each name and category',
     inputSchema: {
       type: 'object',
       properties: {
@@ -217,11 +253,12 @@ export const issuesTools: ToolDefinition[] = [
       required: ['typeId'],
     },
   },
-  
+
   // K-12 Specific Issues
   {
     name: 'issues_get_classroom_tech',
-    description: 'Get classroom technology issue types (projector, board, audio), matched by name in the full POST /issues/types list; paged (default: 25), grouped by kind',
+    description:
+      'Get classroom technology issue types (projector, board, audio), matched by name in the full POST /issues/types list; paged (default: 25), grouped by kind',
     inputSchema: {
       type: 'object',
       properties: {
@@ -251,7 +288,8 @@ export const issuesTools: ToolDefinition[] = [
   },
   {
     name: 'issues_get_student_devices',
-    description: 'Get student device issue types, matched by device name in the full POST /issues/types list; paged (default: 25), grouped by device',
+    description:
+      'Get student device issue types, matched by device name in the full POST /issues/types list; paged (default: 25), grouped by device',
     inputSchema: {
       type: 'object',
       properties: {
@@ -275,13 +313,15 @@ export const issuesTools: ToolDefinition[] = [
 ];
 
 export async function handleIssuesTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
-  
   try {
     switch (name) {
       case 'issues_get_site_issues': {
         // GET /issues/site lists only IssueIds (no names, no Paging), so page client-side and look
         // up just the requested page's issues, a few at a time.
-        const response = await client.request<SiteIssue[] | { Items?: SiteIssue[] }>({ method: 'GET', url: '/issues/site' });
+        const response = await client.request<SiteIssue[] | { Items?: SiteIssue[] }>({
+          method: 'GET',
+          url: '/issues/site',
+        });
         const siteIssues = (Array.isArray(response) ? response : response?.Items) ?? [];
         const pageSize = normalizePageSize(args.pageSize || 25);
         const pageIndex = normalizePageIndex(args.pageIndex);
@@ -304,7 +344,7 @@ export async function handleIssuesTool(name: string, args: any, client: Incident
         if (lines.length > 0 && lines.every((l) => l.failed)) return errorResult(result.content[0]?.text ?? '');
         return result;
       }
-      
+
       case 'issues_get_types': {
         // GET /issues/types returns only the first 50 types, so read the whole paged POST list.
         const { items, truncated } = await listIssueTypes(client);
@@ -328,22 +368,25 @@ export async function handleIssuesTool(name: string, args: any, client: Incident
         });
         const type = (response?.Item ?? response) as IssueType;
         return {
-          content: [{
-            type: 'text',
-            text: `Issue Type Details:
+          content: [
+            {
+              type: 'text',
+              text: `Issue Type Details:
 Name: ${type.Name}
 Scope: ${type.Scope || 'N/A'}
 Product ID: ${type.ProductId || 'N/A'}
 ID: ${type.IssueTypeId}`,
-          }],
+            },
+          ],
         };
       }
 
       case 'issues_search_types': {
         const { items, truncated } = await listIssueTypes(client, args.includeDeleted || false);
-        const matched = items.filter((type) =>
-          matchesText(args.searchText, type.Name) &&
-          (!args.scope || args.scope === 'All' || type.Scope?.toLowerCase() === String(args.scope).toLowerCase())
+        const matched = items.filter(
+          (type) =>
+            matchesText(args.searchText, type.Name) &&
+            (!args.scope || args.scope === 'All' || type.Scope?.toLowerCase() === String(args.scope).toLowerCase()),
         );
         return formatListPage({
           rows: matched,
@@ -351,12 +394,11 @@ ID: ${type.IssueTypeId}`,
           pageSize: args.pageSize || 50,
           noun: 'issue types',
           emptyText: 'No issue types found matching your criteria.',
-          render: (type: IssueType) =>
-            `• ${type.Name}\n  Scope: ${type.Scope || 'N/A'} | ID: ${type.IssueTypeId}`,
+          render: (type: IssueType) => `• ${type.Name}\n  Scope: ${type.Scope || 'N/A'} | ID: ${type.IssueTypeId}`,
           truncated,
         });
       }
-      
+
       case 'issues_get_classroom_tech': {
         // Classroom technology issue types, matched by name (the server ignores SearchText).
         const words: string[] = [];
@@ -368,47 +410,65 @@ ID: ${type.IssueTypeId}`,
 
         if (classroomIssues.length === 0) {
           return withTruncationNote(truncated, {
-            content: [{
-              type: 'text',
-              text: 'No classroom technology issues found.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No classroom technology issues found.',
+              },
+            ],
           });
         }
-        
+
         const classroomGroup = (i: IssueType) =>
-          i.Name.toLowerCase().includes('projector') ? 'Projector Issues'
-            : /board|smart/i.test(i.Name) ? 'Interactive Board Issues'
-              : nameHasAny(i, CLASSROOM_AUDIO_WORDS) ? 'Audio System Issues'
+          i.Name.toLowerCase().includes('projector')
+            ? 'Projector Issues'
+            : /board|smart/i.test(i.Name)
+              ? 'Interactive Board Issues'
+              : nameHasAny(i, CLASSROOM_AUDIO_WORDS)
+                ? 'Audio System Issues'
                 : 'Other Classroom Issues';
         return groupedIssuePage(
-          classroomIssues, classroomGroup,
+          classroomIssues,
+          classroomGroup,
           ['Projector Issues', 'Interactive Board Issues', 'Audio System Issues', 'Other Classroom Issues'],
-          args, 'classroom technology issue types', 'No classroom technology issues found.', truncated
+          args,
+          'classroom technology issue types',
+          'No classroom technology issues found.',
+          truncated,
         );
       }
 
       case 'issues_get_student_devices': {
         // Student device issue types, matched by name (the server ignores SearchText).
-        const words = args.deviceType && args.deviceType !== 'All'
-          ? [String(args.deviceType)]
-          : ['chromebook', 'ipad', 'laptop', 'hotspot'];
+        const words =
+          args.deviceType && args.deviceType !== 'All'
+            ? [String(args.deviceType)]
+            : ['chromebook', 'ipad', 'laptop', 'hotspot'];
         const { items, truncated } = await listIssueTypes(client);
         const deviceIssues = items.filter((issue) => nameHasAny(issue, words));
 
         if (deviceIssues.length === 0) {
           return withTruncationNote(truncated, {
-            content: [{
-              type: 'text',
-              text: 'No student device issues found.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No student device issues found.',
+              },
+            ],
           });
         }
-        
+
         const deviceGroup = (i: IssueType) =>
-          ['Chromebook', 'iPad', 'Laptop', 'Hotspot'].find((d) => i.Name.toLowerCase().includes(d.toLowerCase())) ?? 'Other';
+          ['Chromebook', 'iPad', 'Laptop', 'Hotspot'].find((d) => i.Name.toLowerCase().includes(d.toLowerCase())) ??
+          'Other';
         return groupedIssuePage(
-          deviceIssues, deviceGroup, ['Chromebook', 'iPad', 'Laptop', 'Hotspot', 'Other'],
-          args, 'student device issue types', 'No student device issues found.', truncated
+          deviceIssues,
+          deviceGroup,
+          ['Chromebook', 'iPad', 'Laptop', 'Hotspot', 'Other'],
+          args,
+          'student device issue types',
+          'No student device issues found.',
+          truncated,
         );
       }
 
@@ -419,11 +479,13 @@ ID: ${type.IssueTypeId}`,
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('classroom') || name.includes('student')) {
-        return errorResult('This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.');
+        return errorResult(
+          'This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.',
+        );
       }
       return notFoundResult('Issue or resource not found.', error, recordPath(name, args));
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }

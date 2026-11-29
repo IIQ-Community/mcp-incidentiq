@@ -20,13 +20,20 @@ const GUID = '0b3c9a2e-1f4d-4a6b-9c8e-7d5f3a1b2c4d';
 let cwd: string;
 
 beforeAll(() => {
-  execFileSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc')], { cwd: ROOT, stdio: 'pipe' });
+  execFileSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc')], {
+    cwd: ROOT,
+    stdio: 'pipe',
+  });
   cwd = mkdtempSync(join(tmpdir(), 'mcp-iiq-stdio-'));
 }, 120_000);
 
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
-interface Run { code: number | null; stdout: string; stderr: string }
+interface Run {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
 
 /** Starts the server, writes `input` lines to stdin, and collects output until it exits or `untilLines` replies arrive. */
 function run(env: Record<string, string>, input: object[] = [], untilLines = 0): Promise<Run> {
@@ -34,13 +41,21 @@ function run(env: Record<string, string>, input: object[] = [], untilLines = 0):
     const child = spawn(process.execPath, [ENTRY], { cwd, env: { PATH: process.env.PATH ?? '', ...env } });
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => { child.kill(); fail(new Error(`timeout; stderr: ${stderr}`)); }, 15_000);
-    const finish = (code: number | null) => { clearTimeout(timer); done({ code, stdout, stderr }); };
+    const timer = setTimeout(() => {
+      child.kill();
+      fail(new Error(`timeout; stderr: ${stderr}`));
+    }, 15_000);
+    const finish = (code: number | null) => {
+      clearTimeout(timer);
+      done({ code, stdout, stderr });
+    };
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
       if (untilLines && stdout.split('\n').filter(Boolean).length >= untilLines) child.kill();
     });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
     child.on('exit', (code) => finish(code));
     child.on('error', fail);
     for (const message of input) child.stdin.write(`${JSON.stringify(message)}\n`);
@@ -91,14 +106,28 @@ describe('stdio protocol', () => {
 
   it('writes only JSON-RPC to stdout and DEBUG_API lines to stderr', { timeout: 20_000 }, async () => {
     // DOTENV_CONFIG_DEBUG: dotenv's debug lines go to stdout unless the server turns them off (Codex review).
-    const result = await run({ IIQ_API_BASE_URL: base, IIQ_API_KEY: KEY, DEBUG_API: '1', DOTENV_CONFIG_DEBUG: 'true' }, [
-      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stdio-test', version: '1' } } },
-      { jsonrpc: '2.0', method: 'notifications/initialized' },
-      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ticket_get_statuses', arguments: {} } },
-      // Spec A (C2): an invalid write call is refused by the built server before any request.
-      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'ticket_set_urgency', arguments: { ticketId: GUID, isUrgent: 'false' } } },
-    ], 4);
+    const result = await run(
+      { IIQ_API_BASE_URL: base, IIQ_API_KEY: KEY, DEBUG_API: '1', DOTENV_CONFIG_DEBUG: 'true' },
+      [
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stdio-test', version: '1' } },
+        },
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ticket_get_statuses', arguments: {} } },
+        // Spec A (C2): an invalid write call is refused by the built server before any request.
+        {
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'ticket_set_urgency', arguments: { ticketId: GUID, isUrgent: 'false' } },
+        },
+      ],
+      4,
+    );
     const lines = result.stdout.split('\n').filter(Boolean);
     expect(lines).toHaveLength(4);
     // Replies can arrive out of order: the refused call needs no request, so match them by id.
@@ -113,4 +142,3 @@ describe('stdio protocol', () => {
     expect(result.stderr).not.toContain(KEY);
   });
 });
-

@@ -33,12 +33,17 @@ beforeEach(() => {
       const p = Number(url.searchParams.get('$p') ?? 0);
       const s = Number(url.searchParams.get('$s') ?? 20);
       const items = issueTypes.slice(p * s, p * s + s);
-      return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { PageIndex: p, PageSize: s, TotalRows: issueTypes.length } });
-    })
+      return HttpResponse.json({
+        Items: items,
+        ItemCount: items.length,
+        Paging: { PageIndex: p, PageSize: s, TotalRows: issueTypes.length },
+      });
+    }),
   );
 });
 
-const textOf = async (name: string, args: object) => (await handleIssuesTool(name, args, testClient())).content[0].text as string;
+const textOf = async (name: string, args: object) =>
+  (await handleIssuesTool(name, args, testClient())).content[0].text as string;
 
 describe('issues_search_types', () => {
   it('filters issue types by name client-side (the server ignores SearchText)', async () => {

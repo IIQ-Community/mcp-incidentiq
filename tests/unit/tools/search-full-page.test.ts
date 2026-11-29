@@ -17,23 +17,31 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const assetText = async (args: object) => (await withClient(handleAssetTool)('asset_search_advanced', args)).content[0].text;
-const userText = async (args: object) => (await withClient(handleUserTool)('user_search_advanced', args)).content[0].text;
+const assetText = async (args: object) =>
+  (await withClient(handleAssetTool)('asset_search_advanced', args)).content[0].text;
+const userText = async (args: object) =>
+  (await withClient(handleUserTool)('user_search_advanced', args)).content[0].text;
 const bullets = (text: string) => text.split('\n').filter((line) => line.startsWith('• '));
 
 /** POST /assets honouring body Paging, as live IIQ does. Records each request body. */
 function assetServer(total: number, bodies: any[] = []) {
-  server.use(http.post(`${BASE}/assets`, async ({ request }) => {
-    const body = (await request.json()) as any;
-    bodies.push(body);
-    const { PageIndex = 0, PageSize = 20 } = body?.Paging ?? {};
-    const items = Array.from({ length: Math.max(0, Math.min(PageSize, total - PageIndex * PageSize)) }, (_, i) => {
-      const n = PageIndex * PageSize + i;
-      return { AssetId: `a${n}`, AssetTag: `T-${n}` };
-    });
-    // Live IIQ reports TotalRows 0 for an empty page past the end (verified 2026-11-07).
-    return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: items.length ? total : 0 } });
-  }));
+  server.use(
+    http.post(`${BASE}/assets`, async ({ request }) => {
+      const body = (await request.json()) as any;
+      bodies.push(body);
+      const { PageIndex = 0, PageSize = 20 } = body?.Paging ?? {};
+      const items = Array.from({ length: Math.max(0, Math.min(PageSize, total - PageIndex * PageSize)) }, (_, i) => {
+        const n = PageIndex * PageSize + i;
+        return { AssetId: `a${n}`, AssetTag: `T-${n}` };
+      });
+      // Live IIQ reports TotalRows 0 for an empty page past the end (verified 2026-11-07).
+      return HttpResponse.json({
+        Items: items,
+        ItemCount: items.length,
+        Paging: { TotalRows: items.length ? total : 0 },
+      });
+    }),
+  );
   return bodies;
 }
 
@@ -44,8 +52,15 @@ function userServer(total: number, urls: URL[] = []) {
     urls.push(url);
     const p = Number(url.searchParams.get('$p') ?? 0);
     const s = Number(url.searchParams.get('$s') ?? 20);
-    const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => ({ UserId: `u${p * s + i}`, Name: `User ${p * s + i}` }));
-    return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: items.length ? total : 0 } });
+    const items = Array.from({ length: Math.max(0, Math.min(s, total - p * s)) }, (_, i) => ({
+      UserId: `u${p * s + i}`,
+      Name: `User ${p * s + i}`,
+    }));
+    return HttpResponse.json({
+      Items: items,
+      ItemCount: items.length,
+      Paging: { TotalRows: items.length ? total : 0 },
+    });
   };
   server.use(http.post(`${BASE}/users`, respond), http.get(`${BASE}/users/search/:term`, respond));
   return urls;
@@ -82,17 +97,30 @@ describe('asset_search_advanced renders the whole server page (#96)', () => {
   });
 
   it('renders the model, status, location and owner IIQ actually sends', async () => {
-    server.use(http.post(`${BASE}/assets`, () => HttpResponse.json({
-      Items: [{
-        AssetId: 'a1', AssetTag: 'T-1', AssetTypeName: 'Devices', SerialNumber: 'S1',
-        Model: { Name: 'Dell 3110' }, Status: { Name: 'In Service' }, Location: { Name: 'Central High' }, Owner: { Name: 'Ann Lee' },
-      }],
-      ItemCount: 1, Paging: { TotalRows: 1 },
-    })));
+    server.use(
+      http.post(`${BASE}/assets`, () =>
+        HttpResponse.json({
+          Items: [
+            {
+              AssetId: 'a1',
+              AssetTag: 'T-1',
+              AssetTypeName: 'Devices',
+              SerialNumber: 'S1',
+              Model: { Name: 'Dell 3110' },
+              Status: { Name: 'In Service' },
+              Location: { Name: 'Central High' },
+              Owner: { Name: 'Ann Lee' },
+            },
+          ],
+          ItemCount: 1,
+          Paging: { TotalRows: 1 },
+        }),
+      ),
+    );
     expect(await assetText({})).toBe(
       'Found 1 assets (showing 1):\n\n' +
-      '• T-1 - Devices\n  Model: Dell 3110 | Serial: S1\n  Status: In Service | Location: Central High\n  User: Ann Lee\n\n' +
-      'Page 1 of 1'
+        '• T-1 - Devices\n  Model: Dell 3110 | Serial: S1\n  Status: In Service | Location: Central High\n  User: Ann Lee\n\n' +
+        'Page 1 of 1',
     );
   });
 });
@@ -122,20 +150,22 @@ describe('user_search_advanced renders the whole server page (#96)', () => {
 
   it('says a page past the end is past the end instead of "No users found"', async () => {
     userServer(157);
-    expect(await userText({ searchText: 'smith', pageIndex: 9 })).toBe('Page 10 is past the end: 157 users match (7 pages).');
+    expect(await userText({ searchText: 'smith', pageIndex: 9 })).toBe(
+      'Page 10 is past the end: 157 users match (7 pages).',
+    );
   });
 
   it('keeps the filter note when text search matches nothing', async () => {
     userServer(0);
     expect(await userText({ searchText: 'zzz', locationId: 'l1' })).toBe(
-      'No users found matching your criteria.\n\nNote: locationId not applied - IIQ text search does not combine with filters.'
+      'No users found matching your criteria.\n\nNote: locationId not applied - IIQ text search does not combine with filters.',
     );
   });
 
   it('keeps the filter note on a page past the end', async () => {
     userServer(5);
     expect(await userText({ searchText: 'smith', locationId: 'l1', pageIndex: 3 })).toBe(
-      'Page 4 is past the end: 5 users match (1 page).\n\nNote: locationId not applied - IIQ text search does not combine with filters.'
+      'Page 4 is past the end: 5 users match (1 page).\n\nNote: locationId not applied - IIQ text search does not combine with filters.',
     );
   });
 

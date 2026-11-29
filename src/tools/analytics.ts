@@ -60,13 +60,16 @@ const count = (n: number) => n.toLocaleString('en-US');
 const assets = (n: number) => `${count(n)} asset${n === 1 ? '' : 's'}`;
 /** True when IIQ sent a usable numeric count; anything else is shown as unavailable, never as 0. */
 const hasCount = (point: AnalyticsDataPoint) => typeof point.Value === 'number' && Number.isFinite(point.Value);
-const sumOf = (points: AnalyticsDataPoint[]) => points.reduce((sum, point) => sum + (hasCount(point) ? point.Value : 0), 0);
+const sumOf = (points: AnalyticsDataPoint[]) =>
+  points.reduce((sum, point) => sum + (hasCount(point) ? point.Value : 0), 0);
 /** Counted points largest first (ties by name), then points without a count; sorts a copy. */
 const byCountDesc = (points: AnalyticsDataPoint[]) =>
-  [...points].sort((a, b) =>
-    Number(hasCount(b)) - Number(hasCount(a)) ||
-    (hasCount(a) && hasCount(b) ? b.Value - a.Value : 0) ||
-    String(a.Name).localeCompare(String(b.Name)));
+  [...points].sort(
+    (a, b) =>
+      Number(hasCount(b)) - Number(hasCount(a)) ||
+      (hasCount(a) && hasCount(b) ? b.Value - a.Value : 0) ||
+      String(a.Name).localeCompare(String(b.Name)),
+  );
 const missingCount = (points: AnalyticsDataPoint[]) => points.filter((point) => !hasCount(point)).length;
 const pointsWithout = (n: number) => `${n} point${n === 1 ? '' : 's'} without a count`;
 
@@ -125,7 +128,10 @@ function renderElements(result: PromiseSettledResult<PaginatedResponse<ReportEle
   const elements = result.value?.Items ?? [];
   if (elements.length === 0) return 'No elements.';
   const rows = [...elements]
-    .sort((a, b) => (a.DefaultDisplayOrder ?? 0) - (b.DefaultDisplayOrder ?? 0) || String(a.Name).localeCompare(String(b.Name)))
+    .sort(
+      (a, b) =>
+        (a.DefaultDisplayOrder ?? 0) - (b.DefaultDisplayOrder ?? 0) || String(a.Name).localeCompare(String(b.Name)),
+    )
     .map((element) => `• ${titleOf(element)}${element.About ? `\n  ${element.About}` : ''}`);
   return `Elements (${elements.length}):\n${rows.join('\n')}`;
 }
@@ -152,7 +158,8 @@ export const analyticsTools: ToolDefinition[] = [
   },
   {
     name: 'analytics_asset_verification_location',
-    description: 'Get asset counts by verification location: every location, largest first, with its share of all verified assets. Paged client-side.',
+    description:
+      'Get asset counts by verification location: every location, largest first, with its share of all verified assets. Paged client-side.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -183,7 +190,8 @@ export const analyticsTools: ToolDefinition[] = [
   },
   {
     name: 'analytics_get_report',
-    description: "Get an analytics report's details and its elements (name, subtitle, description). IncidentIQ's API returns the report layout, not its values.",
+    description:
+      "Get an analytics report's details and its elements (name, subtitle, description). IncidentIQ's API returns the report layout, not its values.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -222,13 +230,17 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
           noun: 'locations',
           emptyText: 'No verification location data available.',
           render: (point) => breakdownRow(point, total, partial),
-          renderPage: (page) => `Total assets verified: ${totalLabel(points, count)}\n\n${page.map((point) => breakdownRow(point, total, partial)).join('\n')}`,
+          renderPage: (page) =>
+            `Total assets verified: ${totalLabel(points, count)}\n\n${page.map((point) => breakdownRow(point, total, partial)).join('\n')}`,
         });
       }
 
       // N8: the whole catalog (IIQ returns it in one response), by DisplayOrder then Name.
       case 'analytics_list_reports': {
-        const response = await client.request<PaginatedResponse<AnalyticsReport>>({ method: 'GET', url: '/analytics/reports' });
+        const response = await client.request<PaginatedResponse<AnalyticsReport>>({
+          method: 'GET',
+          url: '/analytics/reports',
+        });
         const reports = response?.Items ?? [];
         if (reports.length === 0) return text('No analytics reports available.');
         const rows = [...reports]
@@ -254,7 +266,9 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
           // IIQ answers an unknown report ID with 500 (probe 2026-11-24); other failures use the shared path.
           if (detail.reason?.response?.status === 500) {
             // Flagged: a 500 may also be an outage, so a client must not read it as a clean answer (Codex review).
-            return errorResult(`No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`);
+            return errorResult(
+              `No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`,
+            );
           }
           throw detail.reason;
         }
@@ -276,9 +290,11 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
   } catch (error: any) {
     // Check if it's a 404 (endpoint doesn't exist)
     if (error.response?.status === 404) {
-      return errorResult(`Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`);
+      return errorResult(
+        `Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`,
+      );
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }

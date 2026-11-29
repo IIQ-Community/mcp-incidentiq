@@ -36,6 +36,7 @@ export function filterByStatusId(items: Ticket[], wantedStatusIds: Set<string>):
 /** Display label for a list ticket's status, e.g. "Awaiting Agent (Open)". */
 export function formatTicketStatus(ticket: Ticket): string {
   const step = ticket.WorkflowStep;
-  if (step?.StepName && step.StatusName && step.StepName !== step.StatusName) return `${step.StepName} (${step.StatusName})`;
+  if (step?.StepName && step.StatusName && step.StepName !== step.StatusName)
+    return `${step.StepName} (${step.StatusName})`;
   return step?.StepName ?? step?.StatusName ?? ticket.StatusName ?? 'Unknown';
 }

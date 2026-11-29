@@ -1,9 +1,9 @@
 /**
  * ENHANCED ASSETS TOOLS - Based on Swagger Analysis
- * 
+ *
  * Assets API provides comprehensive device management for K-12 districts
  * Critical for managing Chromebooks, iPads, and other 1:1 devices
- * 
+ *
  * 31 endpoints discovered from Swagger documentation
  */
 
@@ -12,16 +12,17 @@ import { errorResult, followedRedirect, textResult, type ToolDefinition, type To
 import { pathSegment } from '../api/path.js';
 import { ASSET_STATUSES, ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import {
-  formatListPage, iiqListAll, iiqPagingParams, iiqServerTotal, iiqTotalRows, mapLimit, normalizePageIndex,
-  normalizePageSize, withTruncationNote,
+  formatListPage,
+  iiqListAll,
+  iiqPagingParams,
+  iiqServerTotal,
+  iiqTotalRows,
+  mapLimit,
+  normalizePageIndex,
+  normalizePageSize,
+  withTruncationNote,
 } from '../api/paging.js';
-import {
-  IIQAsset,
-  IIQFilter,
-  IIQLocation,
-  PaginatedRequest,
-  PaginatedResponse
-} from '../types/common.js';
+import { IIQAsset, IIQFilter, IIQLocation, PaginatedRequest, PaginatedResponse } from '../types/common.js';
 
 // Asset-specific types
 export interface AssetStatusType {
@@ -79,7 +80,11 @@ function singleAsset(response: { Items?: IIQAsset[]; Item?: IIQAsset } | null | 
 }
 
 /** Text result for an unpaged asset list endpoint: heading with the total, then one row per asset. */
-function assetListText(response: PaginatedResponse<IIQAsset> | null | undefined, heading: (total: number) => string, emptyText: string): ToolResult {
+function assetListText(
+  response: PaginatedResponse<IIQAsset> | null | undefined,
+  heading: (total: number) => string,
+  emptyText: string,
+): ToolResult {
   const rows = response?.Items ?? [];
   if (rows.length === 0) return { content: [{ type: 'text', text: emptyText }] };
   const total = iiqTotalRows(response);
@@ -106,15 +111,20 @@ async function pagedAssetList(
   client: IncidentIQClient,
   url: string,
   args: any,
-  { noun = 'assets', emptyText, renderPage }: { noun?: string; emptyText: string; renderPage?: (page: IIQAsset[]) => string }
+  {
+    noun = 'assets',
+    emptyText,
+    renderPage,
+  }: { noun?: string; emptyText: string; renderPage?: (page: IIQAsset[]) => string },
 ) {
   const pageIndex = args.pageIndex || 0;
   const pageSize = args.pageSize || 25;
-  const readPage = (index: number) => client.request<PaginatedResponse<IIQAsset>>({
-    method: 'GET',
-    url,
-    params: iiqPagingParams(index, pageSize),
-  });
+  const readPage = (index: number) =>
+    client.request<PaginatedResponse<IIQAsset>>({
+      method: 'GET',
+      url,
+      params: iiqPagingParams(index, pageSize),
+    });
   const response = await readPage(pageIndex);
   let total: number;
   try {
@@ -170,7 +180,7 @@ export const assetTools: ToolDefinition[] = [
         },
         assignedUserId: {
           type: 'string',
-          description: 'Filter by the assigned user\'s GUID (OwnerId, student or staff), sent as the `user` facet',
+          description: "Filter by the assigned user's GUID (OwnerId, student or staff), sent as the `user` facet",
         },
         includeDeleted: {
           type: 'boolean',
@@ -188,7 +198,7 @@ export const assetTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Tag-based Lookups
   {
     name: 'asset_find_by_tag',
@@ -226,7 +236,7 @@ export const assetTools: ToolDefinition[] = [
       required: ['tagPattern'],
     },
   },
-  
+
   // Serial Number Lookups
   {
     name: 'asset_find_by_serial',
@@ -264,7 +274,7 @@ export const assetTools: ToolDefinition[] = [
       required: ['serialPattern'],
     },
   },
-  
+
   // User Assets
   {
     name: 'asset_get_user_devices',
@@ -288,7 +298,7 @@ export const assetTools: ToolDefinition[] = [
       required: ['userId'],
     },
   },
-  
+
   // Favorites Management
   {
     name: 'asset_get_favorites',
@@ -302,7 +312,8 @@ export const assetTools: ToolDefinition[] = [
         },
         includeAll: {
           type: 'boolean',
-          description: 'Also include assets in the user\'s assigned rooms (GET /assets/favorites/{userId}/true; default: false)',
+          description:
+            "Also include assets in the user's assigned rooms (GET /assets/favorites/{userId}/true; default: false)",
         },
         pageSize: {
           type: 'number',
@@ -316,11 +327,12 @@ export const assetTools: ToolDefinition[] = [
       required: ['userId'],
     },
   },
-  
+
   // Location-based Queries
   {
     name: 'asset_get_by_room',
-    description: 'Get the assets in a specific classroom/room, paged on the server and grouped by type (GET /assets/rooms/{roomId})',
+    description:
+      'Get the assets in a specific classroom/room, paged on the server and grouped by type (GET /assets/rooms/{roomId})',
     inputSchema: {
       type: 'object',
       properties: {
@@ -342,7 +354,8 @@ export const assetTools: ToolDefinition[] = [
   },
   {
     name: 'asset_get_by_storage',
-    description: 'Get assets in a storage unit, paged on the server (GET /assets/storageunit/{locationId}/{unitNumber})',
+    description:
+      'Get assets in a storage unit, paged on the server (GET /assets/storageunit/{locationId}/{unitNumber})',
     inputSchema: {
       type: 'object',
       properties: {
@@ -366,7 +379,7 @@ export const assetTools: ToolDefinition[] = [
       required: ['locationId', 'unitNumber'],
     },
   },
-  
+
   // Status & Type Management
   {
     name: 'asset_get_status_types',
@@ -386,7 +399,7 @@ export const assetTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Asset History
   {
     name: 'asset_get_history',
@@ -410,18 +423,20 @@ export const assetTools: ToolDefinition[] = [
       required: ['assetId'],
     },
   },
-  
+
   // Inventory & Counts
   {
     name: 'asset_get_inventory_counts',
-    description: 'Get the total asset count (POST /assets/count), optionally broken down by type, status or location (one filtered POST /assets count per group)',
+    description:
+      'Get the total asset count (POST /assets/count), optionally broken down by type, status or location (one filtered POST /assets count per group)',
     inputSchema: {
       type: 'object',
       properties: {
         groupBy: {
           type: 'string',
           enum: ['type', 'status', 'location'],
-          description: 'Break the count down by asset type (GET /assets/types), status (GET /assets/status/types) or location (GET /locations/all); omit for the total only',
+          description:
+            'Break the count down by asset type (GET /assets/types), status (GET /assets/status/types) or location (GET /locations/all); omit for the total only',
         },
         includeDeleted: {
           type: 'boolean',
@@ -431,7 +446,7 @@ export const assetTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Spare Parts
   {
     name: 'asset_get_spares',
@@ -450,7 +465,6 @@ export const assetTools: ToolDefinition[] = [
 ];
 
 export async function handleAssetTool(name: string, args: any, client: IncidentIQClient): Promise<ToolResult> {
-  
   try {
     switch (name) {
       case 'asset_search_advanced': {
@@ -463,7 +477,7 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
             PageSize: normalizePageSize(args.pageSize || 25),
           },
         };
-        
+
         // IIQ ignores a body SearchText on POST /assets; free text goes in the `keyword` facet.
         const searchText = typeof args.searchText === 'string' ? args.searchText.trim() : '';
         if (searchText) {
@@ -477,7 +491,7 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
             Id: args.viewId,
           });
         }
-        
+
         // IIQ filters asset type and status by id only (a name, or a `Status` facet, is ignored).
         if (args.assetType) {
           const [assetTypeId] = await resolveIds(client, ASSET_TYPES, [args.assetType]);
@@ -488,7 +502,7 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
           const [statusId] = await resolveIds(client, ASSET_STATUSES, [args.status]);
           payload.Filters!.push({ Facet: 'assetstatus', Id: statusId });
         }
-        
+
         if (args.locationId) {
           payload.Filters!.push({
             Facet: 'Location',
@@ -504,12 +518,13 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
         if (args.assignedUserId) {
           payload.Filters!.push({ Facet: 'user', Id: args.assignedUserId });
         }
-        
-        const readPage = (pageIndex: number) => client.request<PaginatedResponse<IIQAsset>>({
-          method: 'POST',
-          url: '/assets',
-          data: { ...payload, Paging: { ...payload.Paging!, PageIndex: pageIndex } },
-        });
+
+        const readPage = (pageIndex: number) =>
+          client.request<PaginatedResponse<IIQAsset>>({
+            method: 'POST',
+            url: '/assets',
+            data: { ...payload, Paging: { ...payload.Paging!, PageIndex: pageIndex } },
+          });
         const response = await readPage(payload.Paging!.PageIndex);
 
         // IIQ returns exactly the requested page, so every row is rendered (#96).
@@ -523,12 +538,14 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
           render: renderAssetRow,
         });
       }
-      
+
       case 'asset_find_by_tag': {
-        const asset = singleAsset(await client.request<PaginatedResponse<IIQAsset> & { Item?: IIQAsset }>({
-          method: 'GET',
-          url: `/assets/assettag/${pathSegment(args.assetTag)}`,
-        }));
+        const asset = singleAsset(
+          await client.request<PaginatedResponse<IIQAsset> & { Item?: IIQAsset }>({
+            method: 'GET',
+            url: `/assets/assettag/${pathSegment(args.assetTag)}`,
+          }),
+        );
         const text = asset
           ? `Asset Found: ${asset.AssetTag}\n${renderAssetDetails(asset)}`
           : `No asset found with tag: ${args.assetTag}`;
@@ -536,18 +553,17 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
       }
 
       case 'asset_search_by_tag':
-        return await pagedAssetList(
-          client,
-          `/assets/assettag/search/${pathSegment(args.tagPattern)}`,
-          args,
-          { emptyText: `No assets found matching tag pattern: ${args.tagPattern}` }
-        );
+        return await pagedAssetList(client, `/assets/assettag/search/${pathSegment(args.tagPattern)}`, args, {
+          emptyText: `No assets found matching tag pattern: ${args.tagPattern}`,
+        });
 
       case 'asset_find_by_serial': {
-        const asset = singleAsset(await client.request<PaginatedResponse<IIQAsset> & { Item?: IIQAsset }>({
-          method: 'GET',
-          url: `/assets/serial/${pathSegment(args.serialNumber)}`,
-        }));
+        const asset = singleAsset(
+          await client.request<PaginatedResponse<IIQAsset> & { Item?: IIQAsset }>({
+            method: 'GET',
+            url: `/assets/serial/${pathSegment(args.serialNumber)}`,
+          }),
+        );
         const text = asset
           ? `Asset Found by Serial: ${asset.SerialNumber}\nTag: ${asset.AssetTag}\n${renderAssetDetails(asset)}`
           : `No asset found with serial: ${args.serialNumber}`;
@@ -555,12 +571,9 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
       }
 
       case 'asset_search_by_serial':
-        return await pagedAssetList(
-          client,
-          `/assets/serial/search/${pathSegment(args.serialPattern)}`,
-          args,
-          { emptyText: `No assets found matching serial pattern: ${args.serialPattern}` }
-        );
+        return await pagedAssetList(client, `/assets/serial/search/${pathSegment(args.serialPattern)}`, args, {
+          emptyText: `No assets found matching serial pattern: ${args.serialPattern}`,
+        });
 
       case 'asset_get_user_devices':
         // The /true ("All") variant returned the same rows for 12 of 12 owners and is undocumented.
@@ -572,9 +585,11 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
       case 'asset_get_favorites':
         return await pagedAssetList(
           client,
-          args.includeAll ? `/assets/favorites/${pathSegment(args.userId)}/true` : `/assets/favorites/${pathSegment(args.userId)}`,
+          args.includeAll
+            ? `/assets/favorites/${pathSegment(args.userId)}/true`
+            : `/assets/favorites/${pathSegment(args.userId)}`,
           args,
-          { noun: 'favorite assets', emptyText: 'No favorite assets found for this user.' }
+          { noun: 'favorite assets', emptyText: 'No favorite assets found for this user.' },
         );
 
       case 'asset_get_by_room':
@@ -599,7 +614,10 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
           client,
           `/assets/storageunit/${pathSegment(args.locationId)}/${pathSegment(args.unitNumber)}`,
           args,
-          { noun: `assets in storage unit ${args.unitNumber}`, emptyText: `No assets found in storage unit ${args.unitNumber}.` }
+          {
+            noun: `assets in storage unit ${args.unitNumber}`,
+            emptyText: `No assets found in storage unit ${args.unitNumber}.`,
+          },
         );
 
       case 'asset_get_status_types': {
@@ -607,61 +625,67 @@ export async function handleAssetTool(name: string, args: any, client: IncidentI
           method: 'GET',
           url: '/assets/status/types',
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: 'No status types available.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No status types available.',
+              },
+            ],
           };
         }
-        
-        const statusList = response.Items.map((status: AssetStatusType) =>
-          `• ${status.Name}${status.IsRetired ? ' (Retired)' : ''}`
+
+        const statusList = response.Items.map(
+          (status: AssetStatusType) => `• ${status.Name}${status.IsRetired ? ' (Retired)' : ''}`,
         ).join('\n');
-        
+
         return {
-          content: [{
-            type: 'text',
-            text: `Available Asset Status Types (${iiqTotalRows(response)}):
+          content: [
+            {
+              type: 'text',
+              text: `Available Asset Status Types (${iiqTotalRows(response)}):
 
 ${statusList}`,
-          }],
+            },
+          ],
         };
       }
-      
+
       case 'asset_get_funding_types': {
         const response = await client.request<PaginatedResponse<AssetFundingType>>({
           method: 'GET',
           url: '/assets/funding/types',
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
-            content: [{
-              type: 'text',
-              text: 'No funding types available.',
-            }],
+            content: [
+              {
+                type: 'text',
+                text: 'No funding types available.',
+              },
+            ],
           };
         }
-        
-        const fundingList = response.Items.map((funding: AssetFundingType) =>
-          `• ${funding.Name}`
-        ).join('\n');
-        
+
+        const fundingList = response.Items.map((funding: AssetFundingType) => `• ${funding.Name}`).join('\n');
+
         return {
-          content: [{
-            type: 'text',
-            text: `Available Funding Types (${iiqTotalRows(response)}):
+          content: [
+            {
+              type: 'text',
+              text: `Available Funding Types (${iiqTotalRows(response)}):
 
 ${fundingList}
 
 💡 Use funding types to track grant compliance and budget sources`,
-          }],
+            },
+          ],
         };
       }
-      
+
       case 'asset_get_history': {
         // IIQ returns every activity at once (no paging, no TotalRows), so page locally.
         const response = await client.request<PaginatedResponse<AssetActivity>>({
@@ -679,15 +703,17 @@ ${fundingList}
   By: ${activity.UserId || 'System'}`,
         });
       }
-      
+
       case 'asset_get_inventory_counts': {
         const scope = { OnlyShowDeleted: args.includeDeleted || false, FilterByViewPermission: false };
         // POST /assets/count reports only the total (Paging.TotalRows), with no breakdown (verified 2026-11-07).
-        const total = iiqTotalRows(await client.request<PaginatedResponse<unknown>>({
-          method: 'POST',
-          url: '/assets/count',
-          data: scope,
-        }));
+        const total = iiqTotalRows(
+          await client.request<PaginatedResponse<unknown>>({
+            method: 'POST',
+            url: '/assets/count',
+            data: scope,
+          }),
+        );
 
         const group = args.groupBy ? COUNT_GROUPS[args.groupBy] : undefined;
         if (!group) {
@@ -698,23 +724,29 @@ ${fundingList}
         const { items, truncated } = await iiqListAll<Record<string, string>>(client, group.url);
         const counts = await mapLimit(items, COUNT_CONCURRENCY, async (item) => {
           const filter: IIQFilter = { Facet: group.facet, Id: item[group.idKey] };
-          return iiqTotalRows(await client.request<PaginatedResponse<IIQAsset>>({
-            method: 'POST',
-            url: '/assets',
-            data: { ...scope, Filters: [filter], Paging: { PageIndex: 0, PageSize: 1 } },
-          }));
+          return iiqTotalRows(
+            await client.request<PaginatedResponse<IIQAsset>>({
+              method: 'POST',
+              url: '/assets',
+              data: { ...scope, Filters: [filter], Paging: { PageIndex: 0, PageSize: 1 } },
+            }),
+          );
         });
 
         const lines = items.flatMap((item, i) =>
-          counts[i] > 0 ? [`  ${item.Name || (item as Partial<IIQLocation>).LocationName || item[group.idKey]}: ${counts[i]}`] : []
+          counts[i] > 0
+            ? [`  ${item.Name || (item as Partial<IIQLocation>).LocationName || item[group.idKey]}: ${counts[i]}`]
+            : [],
         );
         const other = total - counts.reduce((sum, count) => sum + count, 0);
         if (other > 0) lines.push(`  Other/none: ${other}`);
         return withTruncationNote(truncated, {
-          content: [{
-            type: 'text',
-            text: `Asset Inventory Counts by ${group.label}:\n\n${lines.join('\n')}\n\nTotal Assets: ${total}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Asset Inventory Counts by ${group.label}:\n\n${lines.join('\n')}\n\nTotal Assets: ${total}`,
+            },
+          ],
         });
       }
 
@@ -732,10 +764,10 @@ ${fundingList}
         return assetListText(
           response,
           (total) => `Spare Parts for ${args.assetTag} (${total})`,
-          `No spare parts found for asset: ${args.assetTag}`
+          `No spare parts found for asset: ${args.assetTag}`,
         );
       }
-      
+
       default:
         return errorResult(`Error: Unknown enhanced asset tool "${name}".`);
     }
@@ -745,7 +777,7 @@ ${fundingList}
       const body = 'No asset found with the specified identifier.';
       return followedRedirect(error) ? errorResult(body) : textResult(body);
     }
-    
+
     return errorResult(`Error: ${error.message}`);
   }
 }

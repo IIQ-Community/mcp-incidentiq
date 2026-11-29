@@ -20,7 +20,7 @@ describe('IncidentIQClient', () => {
   describe('Connection', () => {
     it('should successfully test connection with valid credentials', async () => {
       const result = await client.testConnection();
-      
+
       expect(result.connected).toBe(true);
       expect(result.districtName).toBe('test');
       expect(result.error).toBeUndefined();
@@ -30,7 +30,7 @@ describe('IncidentIQClient', () => {
       // Create a client with invalid URL to trigger error
       const badClient = new IncidentIQClient('https://invalid.url/api/v1.0', 'test-key');
       const result = await badClient.testConnection();
-      
+
       expect(result.connected).toBe(false);
       expect(result.error).toBeDefined();
     });
@@ -66,7 +66,7 @@ describe('IncidentIQClient', () => {
 
         expect(ticket).toBeDefined();
         expect(ticket?.TicketId).toBe('ticket-1');
-        expect(ticket?.Subject).toBe('Chromebook won\'t turn on');
+        expect(ticket?.Subject).toBe("Chromebook won't turn on");
       });
 
       it('should return null for non-existent ticket', async () => {
@@ -132,7 +132,7 @@ describe('IncidentIQClient', () => {
           http.post('https://test.incidentiq.com/api/v1.0/users', async ({ request }) => {
             body = await request.json();
             return HttpResponse.json({ Items: [{ UserId: 'user-2', FullName: 'Jane Staff' }], ItemCount: 1 });
-          })
+          }),
         );
 
         const result = await client.searchUsers({ Filters: [{ Facet: 'email', Value: 'jane.staff@example.test' }] });
@@ -228,8 +228,8 @@ describe('IncidentIQClient', () => {
         const locations = await client.getAllLocations();
 
         expect(locations).toHaveLength(5);
-        expect(locations.map(l => l.LocationName)).toContain('Main Building');
-        expect(locations.map(l => l.LocationName)).toContain('Library');
+        expect(locations.map((l) => l.LocationName)).toContain('Main Building');
+        expect(locations.map((l) => l.LocationName)).toContain('Library');
       });
     });
 
@@ -255,7 +255,7 @@ describe('IncidentIQClient', () => {
         // POST /locations returns 400 live; the search filters GET /locations/all instead.
         const result = await client.searchLocations({
           SearchText: 'main',
-          PageSize: 5
+          PageSize: 5,
         });
 
         expect(result.Items.map((loc) => loc.LocationName)).toEqual(['Main Building']);
@@ -367,7 +367,11 @@ describe('IncidentIQClient', () => {
         ['{ Item: [array] }', { Item: ['value'] }, null],
         ['a top-level array', [{ TicketId: 't1' }], null],
         ['a null body', null, null],
-        ['{ Item: record }', { Item: { TicketId: 't1', SlaName: 'Standard' } }, { TicketId: 't1', SlaName: 'Standard' }],
+        [
+          '{ Item: record }',
+          { Item: { TicketId: 't1', SlaName: 'Standard' } },
+          { TicketId: 't1', SlaName: 'Standard' },
+        ],
         ['a bare record', { TicketId: 't1', SlaName: 'Standard' }, { TicketId: 't1', SlaName: 'Standard' }],
       ])('getTicketSLA returns the record or null for %s', async (_label, body, expected) => {
         server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => HttpResponse.json(body)));
@@ -375,7 +379,12 @@ describe('IncidentIQClient', () => {
       });
 
       it('getTicketSLA returns null for an empty body', async () => {
-        server.use(http.get('https://test.incidentiq.com/api/v1.0/tickets/:id/sla', () => new HttpResponse(null, { status: 200 })));
+        server.use(
+          http.get(
+            'https://test.incidentiq.com/api/v1.0/tickets/:id/sla',
+            () => new HttpResponse(null, { status: 200 }),
+          ),
+        );
         expect(await client.getTicketSLA('t1')).toBeNull();
       });
     });
@@ -428,8 +437,12 @@ describe('IncidentIQClient', () => {
         const seen: Array<{ method: string; p: string | null; s: string | null; body?: unknown }> = [];
         const record = async (request: Request) => {
           const url = new URL(request.url);
-          seen.push({ method: request.method, p: url.searchParams.get('$p'), s: url.searchParams.get('$s'),
-            ...(request.method === 'POST' ? { body: await request.json() } : {}) });
+          seen.push({
+            method: request.method,
+            p: url.searchParams.get('$p'),
+            s: url.searchParams.get('$s'),
+            ...(request.method === 'POST' ? { body: await request.json() } : {}),
+          });
           return HttpResponse.json({ Items: [], ItemCount: 0, Paging: { TotalRows: 0 } });
         };
         server.use(
@@ -441,7 +454,12 @@ describe('IncidentIQClient', () => {
         await client.getUnreadNotifications({ pageIndex: 1, pageSize: 10 });
         await client.getUnarchivedNotifications();
         expect(seen).toEqual([
-          { method: 'POST', p: '2', s: '25', body: { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true } },
+          {
+            method: 'POST',
+            p: '2',
+            s: '25',
+            body: { IncludeRead: true, IncludeArchived: false, IncludeUnarchived: true },
+          },
           { method: 'GET', p: '1', s: '10' },
           { method: 'GET', p: null, s: null },
         ]);
@@ -509,10 +527,12 @@ describe('IncidentIQClient path values', () => {
 
   function recordPaths(): string[] {
     const paths: string[] = [];
-    server.use(http.all(`${BASE}/*`, ({ request }) => {
-      paths.push(new URL(request.url).pathname);
-      return HttpResponse.json({ Item: {}, Items: [], StatusCode: 200 });
-    }));
+    server.use(
+      http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Item: {}, Items: [], StatusCode: 200 });
+      }),
+    );
     return paths;
   }
 

@@ -1,12 +1,19 @@
 /**
  * TEAMS TOOLS
- * 
+ *
  * IT support teams for K-12 districts: list, search, read a team and its members.
  */
 
 import type { IncidentIQClient } from '../api/client.js';
 import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
-import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
+import {
+  formatListPage,
+  iiqListAll,
+  iiqServerTotal,
+  matchesText,
+  normalizePageIndex,
+  normalizePageSize,
+} from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import type { PaginatedResponse } from '../types/common.js';
 import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
@@ -109,7 +116,8 @@ export const teamTools: ToolDefinition[] = [
 ];
 
 const nameOf = (value: unknown): string => shown(value) ?? '(unnamed)';
-const idLine = (id: unknown, indent = ''): string | undefined => (isPresent(id) ? `${indent}ID: ${String(id)}` : undefined);
+const idLine = (id: unknown, indent = ''): string | undefined =>
+  isPresent(id) ? `${indent}ID: ${String(id)}` : undefined;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const members = (n: number) => `${n} member${n === 1 ? '' : 's'}`;
 
@@ -157,12 +165,20 @@ async function teamResult(toolName: string, args: any, client: IncidentIQClient)
       const pageSize = normalizePageSize(args.pageSize || 100);
       const $d = args.sortDirection || 'Descending';
       const readPage = (i: number) =>
-        client.request<PaginatedResponse<Team>>({ method: 'GET', url: '/teams/all', params: { $p: i, $s: pageSize, $d } });
+        client.request<PaginatedResponse<Team>>({
+          method: 'GET',
+          url: '/teams/all',
+          params: { $p: i, $s: pageSize, $d },
+        });
       const response = await readPage(pageIndex);
       return formatListPage({
         rows: response?.Items ?? [],
         total: await iiqServerTotal(response, pageIndex, readPage),
-        pageIndex, pageSize, noun: 'teams', emptyText: 'No teams found.', render: teamRow,
+        pageIndex,
+        pageSize,
+        noun: 'teams',
+        emptyText: 'No teams found.',
+        render: teamRow,
       });
     }
 
@@ -174,18 +190,25 @@ async function teamResult(toolName: string, args: any, client: IncidentIQClient)
         rows: matched,
         pageIndex: normalizePageIndex(args.pageIndex),
         pageSize: normalizePageSize(args.pageSize || 20),
-        noun: 'teams', emptyText: 'No teams match your search.', render: teamRow, truncated,
+        noun: 'teams',
+        emptyText: 'No teams match your search.',
+        render: teamRow,
+        truncated,
       });
     }
 
     case 'team_get': {
-      const response = await client.request<{ Item?: Team | null }>({ method: 'GET', url: `/teams/${pathSegment(args.teamId)}` });
+      const response = await client.request<{ Item?: Team | null }>({
+        method: 'GET',
+        url: `/teams/${pathSegment(args.teamId)}`,
+      });
       return textResult(response?.Item ? teamDetail(response.Item) : `Team ${args.teamId} not found.`);
     }
 
     case 'team_get_members': {
       const response = await client.request<PaginatedResponse<TeamMember>>({
-        method: 'GET', url: `/teams/${pathSegment(args.teamId)}/members`,
+        method: 'GET',
+        url: `/teams/${pathSegment(args.teamId)}/members`,
       });
       const rows = response?.Items ?? [];
       if (!rows.length) return textResult('No members found for this team.');

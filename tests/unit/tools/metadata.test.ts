@@ -6,8 +6,15 @@ const tools = createToolRouter().listTools();
 
 // D9 (user-confirmed 2026-11-28): the 9 tools that change IncidentIQ data, and the 2 that end a ticket.
 const WRITES = [
-  'ticket_update_status', 'ticket_set_urgency', 'ticket_set_sensitivity', 'ticket_confirm_issue', 'ticket_cancel',
-  'ticket_unassign', 'ticket_mark_duplicate', 'notification_mark_read', 'notification_mark_all_read',
+  'ticket_update_status',
+  'ticket_set_urgency',
+  'ticket_set_sensitivity',
+  'ticket_confirm_issue',
+  'ticket_cancel',
+  'ticket_unassign',
+  'ticket_mark_duplicate',
+  'notification_mark_read',
+  'notification_mark_all_read',
 ];
 const DESTRUCTIVE = ['ticket_cancel', 'ticket_mark_duplicate'];
 
@@ -27,7 +34,12 @@ describe('tool titles and annotations (D9)', () => {
     expect(Object.keys(WRITE_TOOLS).sort()).toEqual([...WRITES].sort());
     for (const tool of tools) {
       const expected = WRITES.includes(tool.name)
-        ? { readOnlyHint: false, destructiveHint: DESTRUCTIVE.includes(tool.name), idempotentHint: true, openWorldHint: true }
+        ? {
+            readOnlyHint: false,
+            destructiveHint: DESTRUCTIVE.includes(tool.name),
+            idempotentHint: true,
+            openWorldHint: true,
+          }
         : { readOnlyHint: true, openWorldHint: true };
       expect(tool.annotations, tool.name).toEqual(expected);
     }

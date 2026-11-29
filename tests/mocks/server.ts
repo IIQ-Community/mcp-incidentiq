@@ -16,34 +16,34 @@ export const handlers = [
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 
   // Ticket wizard endpoints
   http.get('https://test.incidentiq.com/api/v1.0/tickets/wizards', () => {
     const wizards = [
-      { 
-        TicketWizardCategoryId: 'wiz-1', 
-        Name: 'General Support Request', 
+      {
+        TicketWizardCategoryId: 'wiz-1',
+        Name: 'General Support Request',
         Description: 'General IT support',
         ProductName: 'General',
-        Icon: '📋'
+        Icon: '📋',
       },
-      { 
-        TicketWizardCategoryId: 'wiz-2', 
-        Name: 'Device Issue', 
+      {
+        TicketWizardCategoryId: 'wiz-2',
+        Name: 'Device Issue',
         Description: 'Report device problems',
         ProductName: 'Hardware',
-        Icon: '💻'
+        Icon: '💻',
       },
-      { 
-        TicketWizardCategoryId: 'wiz-3', 
-        Name: 'Password Reset', 
+      {
+        TicketWizardCategoryId: 'wiz-3',
+        Name: 'Password Reset',
         Description: 'Reset your password',
         ProductName: 'Account',
-        Icon: '🔐'
+        Icon: '🔐',
       },
     ];
     return HttpResponse.json({
@@ -52,24 +52,24 @@ export const handlers = [
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/tickets/wizards/site/:siteId', ({ params }) => {
     const wizards = [
-      { 
-        TicketWizardCategoryId: 'wiz-1', 
-        Name: 'General Support Request', 
-        Description: 'General IT support', 
-        SiteId: params.siteId 
+      {
+        TicketWizardCategoryId: 'wiz-1',
+        Name: 'General Support Request',
+        Description: 'General IT support',
+        SiteId: params.siteId,
       },
-      { 
-        TicketWizardCategoryId: 'wiz-2', 
-        Name: 'Device Issue', 
-        Description: 'Report device problems', 
-        SiteId: params.siteId 
+      {
+        TicketWizardCategoryId: 'wiz-2',
+        Name: 'Device Issue',
+        Description: 'Report device problems',
+        SiteId: params.siteId,
       },
     ];
     return HttpResponse.json({
@@ -78,16 +78,16 @@ export const handlers = [
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 
   // Ticket endpoints - PowerShell module shows direct response with Items and Paging
   http.post('https://test.incidentiq.com/api/v1.0/tickets', async ({ request }) => {
-    const body = await request.json() as any;
-    const filteredTickets = mockTickets.filter(t => 
-      !body?.SearchText || t.Subject?.toLowerCase().includes(body.SearchText.toLowerCase())
+    const body = (await request.json()) as any;
+    const filteredTickets = mockTickets.filter(
+      (t) => !body?.SearchText || t.Subject?.toLowerCase().includes(body.SearchText.toLowerCase()),
     );
     return HttpResponse.json({
       Items: filteredTickets,
@@ -108,9 +108,9 @@ export const handlers = [
     if (!params.ticketId || params.ticketId === '') {
       return new HttpResponse(null, { status: 405 }); // Method not allowed for empty ID
     }
-    
+
     // Real IIQ shape: ItemGetResponseOfTicket envelope with the ticket under `Item`.
-    const ticket = mockTickets.find(t => t.TicketId === params.ticketId);
+    const ticket = mockTickets.find((t) => t.TicketId === params.ticketId);
     return HttpResponse.json({
       StatusCode: 200,
       Item: ticket || null,
@@ -118,7 +118,7 @@ export const handlers = [
   }),
 
   http.post('https://test.incidentiq.com/api/v1.0/tickets/new', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = (await request.json()) as any;
     return HttpResponse.json({
       Success: true,
       Data: {
@@ -133,13 +133,16 @@ export const handlers = [
   }),
 
   http.put('https://test.incidentiq.com/api/v1.0/tickets/:ticketId', async ({ params, request }) => {
-    const body = await request.json() as any;
-    const ticket = mockTickets.find(t => t.TicketId === params.ticketId);
+    const body = (await request.json()) as any;
+    const ticket = mockTickets.find((t) => t.TicketId === params.ticketId);
     if (!ticket) {
-      return HttpResponse.json({
-        Success: false,
-        ErrorMessage: 'Ticket not found',
-      }, { status: 404 });
+      return HttpResponse.json(
+        {
+          Success: false,
+          ErrorMessage: 'Ticket not found',
+        },
+        { status: 404 },
+      );
     }
     return HttpResponse.json({
       Success: true,
@@ -157,7 +160,7 @@ export const handlers = [
   // User endpoints - PowerShell module shows direct response with Items and Paging
   // Live IIQ ignores a body SearchText on POST /users (verified 2026-11-06); text search is GET /users/search/{term}.
   http.post('https://test.incidentiq.com/api/v1.0/users', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = (await request.json()) as any;
     const filteredUsers = mockUsers;
     return HttpResponse.json({
       Items: filteredUsers,
@@ -176,7 +179,11 @@ export const handlers = [
   http.get('https://test.incidentiq.com/api/v1.0/users/search/:term', ({ params }) => {
     const term = String(params.term).toLowerCase();
     const matches = mockUsers.filter((u: any) =>
-      [u.LastName, u.Email, u.Username].some((field) => String(field ?? '').toLowerCase().includes(term))
+      [u.LastName, u.Email, u.Username].some((field) =>
+        String(field ?? '')
+          .toLowerCase()
+          .includes(term),
+      ),
     );
     return HttpResponse.json({
       Items: matches,
@@ -187,20 +194,20 @@ export const handlers = [
 
   http.get('https://test.incidentiq.com/api/v1.0/users/agents', () => {
     // GET endpoints return paginated object with Items array
-    const agents = mockUsers.filter(u => u.Role?.Name === 'Agent');
+    const agents = mockUsers.filter((u) => u.Role?.Name === 'Agent');
     return HttpResponse.json({
       ItemCount: agents.length,
       Items: agents,
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/users/:userId', ({ params }) => {
-    const user = mockUsers.find(u => u.UserId === params.userId);
+    const user = mockUsers.find((u) => u.UserId === params.userId);
     return HttpResponse.json({
       Success: !!user,
       Data: user || null,
@@ -210,28 +217,36 @@ export const handlers = [
 
   // Name -> id lookups for the role / asset type / asset status filters (live shapes, verified 2026-11-07).
   http.get('https://test.incidentiq.com/api/v1.0/sites/roles', () => {
-    const roles = ['Agent', 'Faculty', 'Guest', 'No Access', 'Parent / Guardian', 'Staff', 'Student']
-      .map((Name) => ({ RoleId: `role-${Name.toLowerCase().replace(/\W+/g, '-')}`, Name }));
+    const roles = ['Agent', 'Faculty', 'Guest', 'No Access', 'Parent / Guardian', 'Staff', 'Student'].map((Name) => ({
+      RoleId: `role-${Name.toLowerCase().replace(/\W+/g, '-')}`,
+      Name,
+    }));
     return HttpResponse.json({ Items: roles, ItemCount: roles.length });
   }),
   http.get('https://test.incidentiq.com/api/v1.0/assets/types', () => {
-    const types = ['Devices', 'Networking', 'Furniture'].map((Name) => ({ AssetTypeId: `type-${Name.toLowerCase()}`, Name }));
+    const types = ['Devices', 'Networking', 'Furniture'].map((Name) => ({
+      AssetTypeId: `type-${Name.toLowerCase()}`,
+      Name,
+    }));
     return HttpResponse.json({ Items: types, ItemCount: types.length });
   }),
   http.get('https://test.incidentiq.com/api/v1.0/assets/status/types', () => {
-    const statuses = ['In Service', 'Broken', 'In Storage'].map((Name) => ({ AssetStatusTypeId: `status-${Name.toLowerCase().replace(/\W+/g, '-')}`, Name }));
+    const statuses = ['In Service', 'Broken', 'In Storage'].map((Name) => ({
+      AssetStatusTypeId: `status-${Name.toLowerCase().replace(/\W+/g, '-')}`,
+      Name,
+    }));
     return HttpResponse.json({ Items: statuses, ItemCount: statuses.length });
   }),
 
   // Asset endpoints - PowerShell module shows direct response with Items and Paging
   // Live IIQ ignores body SearchText on POST /assets; free text goes in the `keyword` facet (verified 2026-11-06).
   http.post('https://test.incidentiq.com/api/v1.0/assets', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = (await request.json()) as any;
     const keywords: string[] = (body?.Filters ?? [])
       .filter((f: any) => f.Facet === 'keyword')
       .map((f: any) => String(f.Value).toLowerCase());
-    const filteredAssets = mockAssets.filter(a =>
-      keywords.every((k) => `${a.AssetTag} ${a.SerialNumber ?? ''}`.toLowerCase().includes(k))
+    const filteredAssets = mockAssets.filter((a) =>
+      keywords.every((k) => `${a.AssetTag} ${a.SerialNumber ?? ''}`.toLowerCase().includes(k)),
     );
     return HttpResponse.json({
       Items: filteredAssets,
@@ -261,7 +276,7 @@ export const handlers = [
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/assets/search/:assetTag', ({ params }) => {
-    const asset = mockAssets.find(a => a.AssetTag === params.assetTag);
+    const asset = mockAssets.find((a) => a.AssetTag === params.assetTag);
     return HttpResponse.json({
       Success: !!asset,
       Data: asset || null,
@@ -270,7 +285,7 @@ export const handlers = [
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/assets/:assetId', ({ params }) => {
-    const asset = mockAssets.find(a => a.AssetId === params.assetId);
+    const asset = mockAssets.find((a) => a.AssetId === params.assetId);
     return HttpResponse.json({
       Success: !!asset,
       Data: asset || null,
@@ -291,12 +306,17 @@ export const handlers = [
     return HttpResponse.json({
       ItemCount: items.length,
       Items: items,
-      Paging: { PageIndex: p, PageSize: size, PageCount: Math.ceil(mockLocations.length / size), TotalRows: mockLocations.length },
+      Paging: {
+        PageIndex: p,
+        PageSize: size,
+        PageCount: Math.ceil(mockLocations.length / size),
+        TotalRows: mockLocations.length,
+      },
     });
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/locations/:locationId', ({ params }) => {
-    const location = mockLocations.find(l => l.LocationId === params.locationId);
+    const location = mockLocations.find((l) => l.LocationId === params.locationId);
     return HttpResponse.json({
       Success: !!location,
       Data: location || null,
@@ -317,8 +337,8 @@ export const handlers = [
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 
@@ -334,8 +354,8 @@ export const handlers = [
       Paging: {
         PageIndex: 0,
         PageCount: 1,
-        PageSize: 20
-      }
+        PageSize: 20,
+      },
     });
   }),
 ];
@@ -345,19 +365,21 @@ const additionalHandlers = [
   // Asset tag search endpoints
   // Live IIQ wraps the exact match in Items and nests the names (verified 2026-11-07).
   http.get('https://test.incidentiq.com/api/v1.0/assets/assettag/:assetTag', ({ params }) => {
-    const asset = mockAssets.find(a => a.AssetTag === params.assetTag);
+    const asset = mockAssets.find((a) => a.AssetTag === params.assetTag);
     if (asset) {
       return HttpResponse.json({
-        Items: [{
-          AssetId: asset.AssetId,
-          AssetTag: asset.AssetTag,
-          SerialNumber: asset.SerialNumber,
-          AssetTypeName: asset.AssetTypeName,
-          Model: { Name: asset.ModelName, Manufacturer: { Name: asset.ManufacturerName } },
-          Status: { Name: asset.StatusName },
-          Location: { Name: asset.LocationName },
-          Owner: { Name: asset.AssignedUserName },
-        }],
+        Items: [
+          {
+            AssetId: asset.AssetId,
+            AssetTag: asset.AssetTag,
+            SerialNumber: asset.SerialNumber,
+            AssetTypeName: asset.AssetTypeName,
+            Model: { Name: asset.ModelName, Manufacturer: { Name: asset.ManufacturerName } },
+            Status: { Name: asset.StatusName },
+            Location: { Name: asset.LocationName },
+            Owner: { Name: asset.AssignedUserName },
+          },
+        ],
         ItemCount: 1,
         Paging: { TotalRows: 1 },
       });
@@ -366,18 +388,18 @@ const additionalHandlers = [
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/assets/assettag/search/:assetTag', ({ params }) => {
-    const asset = mockAssets.find(a => a.AssetTag === params.assetTag);
+    const asset = mockAssets.find((a) => a.AssetTag === params.assetTag);
     if (asset) {
       return HttpResponse.json({
         Items: [asset],
         ItemCount: 1,
-        Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+        Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
       });
     }
     return HttpResponse.json({
       Items: [],
       ItemCount: 0,
-      Paging: { PageIndex: 0, PageCount: 0, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 0, PageSize: 100 },
     });
   }),
 
@@ -389,7 +411,7 @@ const additionalHandlers = [
   http.get('https://test.incidentiq.com/api/v1.0/teams/all', () => {
     return HttpResponse.json([
       { TeamId: 'team-1', Name: 'IT Support', MemberCount: 5 },
-      { TeamId: 'team-2', Name: 'Network Services', MemberCount: 3 }
+      { TeamId: 'team-2', Name: 'Network Services', MemberCount: 3 },
     ]);
   }),
 
@@ -399,27 +421,27 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { SupplierId: 'sup-1', Name: 'TechParts Inc', Contact: 'John Doe' },
-        { SupplierId: 'sup-2', Name: 'EduSupplies', Contact: 'Jane Smith' }
+        { SupplierId: 'sup-2', Name: 'EduSupplies', Contact: 'Jane Smith' },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/parts', () => {
     return HttpResponse.json([
       { PartId: 'part-1', Name: 'Chromebook Screen', Quantity: 10, Cost: 45.99 },
-      { PartId: 'part-2', Name: 'Power Adapter', Quantity: 25, Cost: 29.99 }
+      { PartId: 'part-2', Name: 'Power Adapter', Quantity: 25, Cost: 29.99 },
     ]);
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/parts/:partId', ({ params }) => {
     if (params.partId === 'part-123') {
-      return HttpResponse.json({ 
-        PartId: 'part-123', 
-        Name: 'Keyboard', 
-        Quantity: 5, 
-        Cost: 19.99 
+      return HttpResponse.json({
+        PartId: 'part-123',
+        Name: 'Keyboard',
+        Quantity: 5,
+        Cost: 19.99,
       });
     }
     return new HttpResponse(null, { status: 404 });
@@ -431,18 +453,18 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { CategoryId: 'cat-1', Name: 'Hardware' },
-        { CategoryId: 'cat-2', Name: 'Software' }
+        { CategoryId: 'cat-2', Name: 'Software' },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
   http.post('https://test.incidentiq.com/api/v1.0/custom-fields', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = (await request.json()) as any;
     return HttpResponse.json([
       { FieldId: 'field-1', Name: 'Building', Type: 'Dropdown', EntityType: body.EntityType },
-      { FieldId: 'field-2', Name: 'Room Number', Type: 'Text', EntityType: body.EntityType }
+      { FieldId: 'field-2', Name: 'Room Number', Type: 'Text', EntityType: body.EntityType },
     ]);
   }),
 
@@ -450,7 +472,7 @@ const additionalHandlers = [
     return HttpResponse.json([
       { TypeId: 'type-1', Name: 'Text', DataType: 'string' },
       { TypeId: 'type-2', Name: 'Number', DataType: 'number' },
-      { TypeId: 'type-3', Name: 'Date', DataType: 'datetime' }
+      { TypeId: 'type-3', Name: 'Date', DataType: 'datetime' },
     ]);
   }),
 
@@ -458,7 +480,7 @@ const additionalHandlers = [
   http.get('https://test.incidentiq.com/api/v1.0/locations/rooms', () => {
     return HttpResponse.json([
       { RoomId: 'room-1', Name: 'Room 101', Building: 'Main' },
-      { RoomId: 'room-2', Name: 'Computer Lab', Building: 'Science' }
+      { RoomId: 'room-2', Name: 'Computer Lab', Building: 'Science' },
     ]);
   }),
 
@@ -466,7 +488,7 @@ const additionalHandlers = [
   http.get('https://test.incidentiq.com/api/v1.0/purchaseorders', () => {
     return HttpResponse.json([
       { POId: 'po-1', PONumber: 'PO-2024-001', Total: 5000 },
-      { POId: 'po-2', PONumber: 'PO-2024-002', Total: 3500 }
+      { POId: 'po-2', PONumber: 'PO-2024-002', Total: 3500 },
     ]);
   }),
 
@@ -475,7 +497,7 @@ const additionalHandlers = [
     return HttpResponse.json([
       { ManufacturerId: 'man-1', Name: 'Dell' },
       { ManufacturerId: 'man-2', Name: 'HP' },
-      { ManufacturerId: 'man-3', Name: 'Lenovo' }
+      { ManufacturerId: 'man-3', Name: 'Lenovo' },
     ]);
   }),
 
@@ -483,7 +505,7 @@ const additionalHandlers = [
     return HttpResponse.json([
       { IssueTypeId: 'issue-1', Name: 'Hardware Failure' },
       { IssueTypeId: 'issue-2', Name: 'Software Bug' },
-      { IssueTypeId: 'issue-3', Name: 'Network Issue' }
+      { IssueTypeId: 'issue-3', Name: 'Network Issue' },
     ]);
   }),
 
@@ -493,7 +515,7 @@ const additionalHandlers = [
     if (params.reportType === 'TicketSummary') {
       return HttpResponse.json({
         reportType: 'TicketSummary',
-        Data: { totalTickets: 150, openTickets: 45 }
+        Data: { totalTickets: 150, openTickets: 45 },
       });
     }
     return new HttpResponse(null, { status: 404 });
@@ -503,7 +525,7 @@ const additionalHandlers = [
   http.get('https://test.incidentiq.com/api/v1.0/slas', () => {
     return HttpResponse.json([
       { SLAId: 'sla-1', Name: 'Critical - 1 Hour', ResponseTime: 60 },
-      { SLAId: 'sla-2', Name: 'High - 4 Hours', ResponseTime: 240 }
+      { SLAId: 'sla-2', Name: 'High - 4 Hours', ResponseTime: 240 },
     ]);
   }),
 
@@ -512,10 +534,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { MetricId: 'metric-1', SLAId: 'sla-1', ComplianceRate: 95.5 },
-        { MetricId: 'metric-2', SLAId: 'sla-2', ComplianceRate: 98.2 }
+        { MetricId: 'metric-2', SLAId: 'sla-2', ComplianceRate: 98.2 },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -523,10 +545,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { TypeId: 'type-1', Name: 'Response Time' },
-        { TypeId: 'type-2', Name: 'Resolution Time' }
+        { TypeId: 'type-2', Name: 'Resolution Time' },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -536,7 +558,7 @@ const additionalHandlers = [
         TicketId: 'ticket-123',
         SLAId: 'sla-1',
         Status: 'Met',
-        ResponseTime: 45
+        ResponseTime: 45,
       });
     }
     return new HttpResponse(null, { status: 404 });
@@ -546,14 +568,14 @@ const additionalHandlers = [
   http.get('https://test.incidentiq.com/api/v1.0/users/views', () => {
     return HttpResponse.json([
       { ViewId: 'view-1', Name: 'My Tickets', Type: 'User' },
-      { ViewId: 'view-2', Name: 'Team Tickets', Type: 'Shared' }
+      { ViewId: 'view-2', Name: 'Team Tickets', Type: 'Shared' },
     ]);
   }),
 
   http.get('https://test.incidentiq.com/api/v1.0/views', () => {
     return HttpResponse.json([
       { ViewId: 'view-1', Name: 'Open Tickets' },
-      { ViewId: 'view-2', Name: 'Closed Tickets' }
+      { ViewId: 'view-2', Name: 'Closed Tickets' },
     ]);
   }),
 
@@ -562,10 +584,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { ViewId: 'view-1', Name: 'High Priority' },
-        { ViewId: 'view-2', Name: 'My Open Tickets' }
+        { ViewId: 'view-2', Name: 'My Open Tickets' },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -573,10 +595,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { ViewId: 'view-1', Name: 'Chromebooks' },
-        { ViewId: 'view-2', Name: 'iPads' }
+        { ViewId: 'view-2', Name: 'iPads' },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -585,10 +607,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { EmailId: 'email-1', Subject: 'Ticket Update', Date: '2024-01-20', TicketId: params.ticketId },
-        { EmailId: 'email-2', Subject: 'Ticket Resolved', Date: '2024-01-21', TicketId: params.ticketId }
+        { EmailId: 'email-2', Subject: 'Ticket Resolved', Date: '2024-01-21', TicketId: params.ticketId },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -597,10 +619,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { NotificationId: 'notif-1', Type: 'TicketAssigned', Read: false },
-        { NotificationId: 'notif-2', Type: 'TicketResolved', Read: true }
+        { NotificationId: 'notif-2', Type: 'TicketResolved', Read: true },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 100 },
     });
   }),
 
@@ -608,10 +630,10 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [
         { NotificationId: 'notif-1', IsArchived: false },
-        { NotificationId: 'notif-2', IsArchived: false }
+        { NotificationId: 'notif-2', IsArchived: false },
       ],
       ItemCount: 2,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 2 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 2 },
     });
   }),
 
@@ -619,7 +641,7 @@ const additionalHandlers = [
     return HttpResponse.json({
       Items: [{ NotificationId: 'notif-1', IsRead: false }],
       ItemCount: 1,
-      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 1 }
+      Paging: { PageIndex: 0, PageCount: 1, PageSize: 20, TotalRows: 1 },
     });
   }),
 
@@ -637,18 +659,18 @@ const additionalHandlers = [
           totalTickets: 150,
           openTickets: 45,
           closedTickets: 105,
-          avgResolutionTime: 2.5
-        }
+          avgResolutionTime: 2.5,
+        },
       });
     }
     return HttpResponse.json({
       Success: true,
       Data: {
         reportType: params.reportType,
-        data: 'Generic analytics data'
-      }
+        data: 'Generic analytics data',
+      },
     });
-  })
+  }),
 ];
 
 export const server = setupServer(...handlers, ...additionalHandlers);

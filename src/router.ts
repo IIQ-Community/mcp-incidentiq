@@ -68,12 +68,20 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     { prefix: 'location_', tools: locationTools, handle: wrapped((n, a) => handleLocationTool(n, a, client)) },
     { prefix: 'team_', tools: teamTools, handle: wrapped((n, a) => handleTeamTool(n, a, client)) },
     { prefix: 'parts_', tools: partsTools, handle: wrapped((n, a) => handlePartsTool(n, a, client)) },
-    { prefix: 'purchaseorder_', tools: purchaseOrderTools, handle: wrapped((n, a) => handlePurchaseOrderTool(n, a, client)) },
+    {
+      prefix: 'purchaseorder_',
+      tools: purchaseOrderTools,
+      handle: wrapped((n, a) => handlePurchaseOrderTool(n, a, client)),
+    },
     { prefix: 'issues_', tools: issuesTools, handle: wrapped((n, a) => handleIssuesTool(n, a, client)) },
     { prefix: 'customfield_', tools: customFieldTools, handle: wrapped((n, a) => handleCustomFieldTool(n, a, client)) },
     { prefix: 'sla_', tools: slaTools, handle: wrapped((n, a) => handleSlaTool(n, a, client)) },
     { prefix: 'view_', tools: viewTools, handle: wrapped((n, a) => handleViewTool(n, a, client)) },
-    { prefix: 'notification_', tools: notificationTools, handle: wrapped((n, a) => handleNotificationTool(n, a, client)) },
+    {
+      prefix: 'notification_',
+      tools: notificationTools,
+      handle: wrapped((n, a) => handleNotificationTool(n, a, client)),
+    },
     { prefix: 'analytics_', tools: analyticsTools, handle: wrapped((n, a) => handleAnalyticsTool(n, a, client)) },
   ];
 
@@ -81,7 +89,9 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     try {
       const result = await client.testConnection();
       return result.connected
-        ? text(`✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`)
+        ? text(
+            `✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`,
+          )
         : errorResult(`❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`);
     } catch (error: any) {
       return errorResult(`Connection error: ${error.message}`);

@@ -40,7 +40,7 @@ beforeEach(() => {
       const body = (await request.json()) as { Filters?: Array<{ Facet: string }> };
       const hasEntityFacet = (body.Filters ?? []).some((f) => f.Facet === 'EntityType');
       return HttpResponse.json({ Items: hasEntityFacet ? [] : fields, ItemCount: hasEntityFacet ? 0 : fields.length });
-    })
+    }),
   );
 });
 

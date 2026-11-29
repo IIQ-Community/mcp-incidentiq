@@ -1,13 +1,20 @@
 /**
  * PURCHASE ORDERS TOOLS
- * 
+ *
  * Purchase order management for K-12 districts
  * List, search and read purchase orders (IIQ has no PO line-item, history or status routes)
  */
 
 import type { IncidentIQClient } from '../api/client.js';
 import { displayDay, isPresent, lines, segments, shown } from '../api/format.js';
-import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
+import {
+  formatListPage,
+  iiqListAll,
+  iiqServerTotal,
+  matchesText,
+  normalizePageIndex,
+  normalizePageSize,
+} from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import type { PaginatedResponse } from '../types/common.js';
 import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
@@ -32,10 +39,14 @@ interface ListedPurchaseOrder {
 /** Maps the tool's status vocabulary onto the live IsApproved/IsClosed flags. */
 function hasStatus(po: ListedPurchaseOrder, status: string): boolean {
   switch (status) {
-    case 'pending': return !po.IsApproved && !po.IsClosed;
-    case 'approved': return !!po.IsApproved && !po.IsClosed;
-    case 'completed': return !!po.IsClosed;
-    default: return true;
+    case 'pending':
+      return !po.IsApproved && !po.IsClosed;
+    case 'approved':
+      return !!po.IsApproved && !po.IsClosed;
+    case 'completed':
+      return !!po.IsClosed;
+    default:
+      return true;
   }
 }
 
@@ -129,7 +140,9 @@ const money = (label: string, value: unknown) => (isNumber(value) ? `${label}$${
 
 /** PO number, else the first 8 characters of its ID, else "(unnumbered)". */
 function poNumber(po: ListedPurchaseOrder): string {
-  return shown(po.PoNumber) ?? (isPresent(po.PurchaseOrderId) ? String(po.PurchaseOrderId).slice(0, 8) : '(unnumbered)');
+  return (
+    shown(po.PoNumber) ?? (isPresent(po.PurchaseOrderId) ? String(po.PurchaseOrderId).slice(0, 8) : '(unnumbered)')
+  );
 }
 
 /** "Approved, Open"-style words for the flags IIQ sent, or undefined when it sent neither. */
@@ -147,8 +160,19 @@ function poFacts(po: ListedPurchaseOrder, indent: string): Array<string | undefi
   const day = displayDay(po.CreatedDate);
   const by = shown(po.CreatedByUser?.Name);
   return [
-    at(segments([money('Budget: ', po.Budget), money('Used: ', po.BudgetUsed), money('Remaining: ', po.BudgetRemaining)])),
-    at(segments([isNumber(po.Purchases) ? `Purchases: ${po.Purchases}` : undefined, money('Total cost: ', po.PurchaseTotalCosts)])),
+    at(
+      segments([
+        money('Budget: ', po.Budget),
+        money('Used: ', po.BudgetUsed),
+        money('Remaining: ', po.BudgetRemaining),
+      ]),
+    ),
+    at(
+      segments([
+        isNumber(po.Purchases) ? `Purchases: ${po.Purchases}` : undefined,
+        money('Total cost: ', po.PurchaseTotalCosts),
+      ]),
+    ),
     at(day && `Created: ${day}${by ? ` by ${by}` : ''}`),
     at(shown(po.Notes) && `Notes: ${shown(po.Notes)}`),
     at(isPresent(po.PurchaseOrderId) ? `ID: ${po.PurchaseOrderId}` : undefined),
@@ -171,14 +195,21 @@ async function purchaseOrderResult(toolName: string, args: any, client: Incident
       const pageIndex = normalizePageIndex(args.pageIndex);
       const pageSize = normalizePageSize(args.pageSize || 100);
       const $d = args.sortDirection || 'Descending';
-      const readPage = (i: number) => client.request<PaginatedResponse<ListedPurchaseOrder>>({
-        method: 'GET', url: '/purchaseorders', params: { $p: i, $s: pageSize, $d },
-      });
+      const readPage = (i: number) =>
+        client.request<PaginatedResponse<ListedPurchaseOrder>>({
+          method: 'GET',
+          url: '/purchaseorders',
+          params: { $p: i, $s: pageSize, $d },
+        });
       const response = await readPage(pageIndex);
       return formatListPage({
         rows: response?.Items ?? [],
         total: await iiqServerTotal(response, pageIndex, readPage),
-        pageIndex, pageSize, noun: 'purchase orders', emptyText: 'No purchase orders found.', render: poRow,
+        pageIndex,
+        pageSize,
+        noun: 'purchase orders',
+        emptyText: 'No purchase orders found.',
+        render: poRow,
       });
     }
 
@@ -189,22 +220,28 @@ async function purchaseOrderResult(toolName: string, args: any, client: Incident
       const to = day(args.dateTo);
       const matched = items.filter((po) => {
         const created = day(po.CreatedDate);
-        return matchesText(args.searchText, po.PoNumber, po.Notes) &&
+        return (
+          matchesText(args.searchText, po.PoNumber, po.Notes) &&
           (!args.status || hasStatus(po, args.status)) &&
           (from === undefined || (created !== undefined && created >= from)) &&
-          (to === undefined || (created !== undefined && created <= to));
+          (to === undefined || (created !== undefined && created <= to))
+        );
       });
       return formatListPage({
         rows: matched,
         pageIndex: normalizePageIndex(args.pageIndex),
         pageSize: normalizePageSize(args.pageSize || 20),
-        noun: 'purchase orders', emptyText: 'No purchase orders match your search.', render: poRow, truncated,
+        noun: 'purchase orders',
+        emptyText: 'No purchase orders match your search.',
+        render: poRow,
+        truncated,
       });
     }
 
     case 'purchaseorder_get': {
       const response = await client.request<{ Item?: ListedPurchaseOrder | null }>({
-        method: 'GET', url: `/purchaseorders/${pathSegment(args.purchaseOrderId)}`,
+        method: 'GET',
+        url: `/purchaseorders/${pathSegment(args.purchaseOrderId)}`,
       });
       return textResult(response?.Item ? poDetail(response.Item) : `Purchase order ${args.purchaseOrderId} not found.`);
     }

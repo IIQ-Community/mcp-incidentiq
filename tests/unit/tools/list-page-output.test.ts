@@ -20,39 +20,56 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 /** Live IIQ list: pages only via $p/$s and reports Paging.TotalRows (verified 2026-11-06). */
-const paged = (rows: object[]) => ({ request }: { request: Request }) => {
-  const url = new URL(request.url);
-  const p = Number(url.searchParams.get('$p') ?? 0);
-  const s = Number(url.searchParams.get('$s') ?? 20);
-  const items = rows.slice(p * s, p * s + s);
-  return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: rows.length } });
-};
+const paged =
+  (rows: object[]) =>
+  ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    const p = Number(url.searchParams.get('$p') ?? 0);
+    const s = Number(url.searchParams.get('$s') ?? 20);
+    const items = rows.slice(p * s, p * s + s);
+    return HttpResponse.json({ Items: items, ItemCount: items.length, Paging: { TotalRows: rows.length } });
+  };
 
 type Handler = (name: string, args: object) => Promise<{ content: Array<{ text: string }> }>;
 const textOf = async (handler: Handler, name: string, args: object) => (await handler(name, args)).content[0].text;
 
 describe('customfield_search output', () => {
   const fields = [
-    { CustomFieldId: 'f1', CustomFieldTypeId: 't1', EntityTypeId: TICKET, IsRequired: true, CustomFieldType: { Name: 'Room Number' } },
-    { CustomFieldId: 'f2', CustomFieldTypeId: 't2', EntityTypeId: TICKET, IsRequired: false, CustomFieldType: { Name: 'Room Phone' } },
+    {
+      CustomFieldId: 'f1',
+      CustomFieldTypeId: 't1',
+      EntityTypeId: TICKET,
+      IsRequired: true,
+      CustomFieldType: { Name: 'Room Number' },
+    },
+    {
+      CustomFieldId: 'f2',
+      CustomFieldTypeId: 't2',
+      EntityTypeId: TICKET,
+      IsRequired: false,
+      CustomFieldType: { Name: 'Room Phone' },
+    },
   ];
-  const use = () => server.use(http.post(`${BASE}/custom-fields`, () => HttpResponse.json({ Items: fields, ItemCount: fields.length })));
+  const use = () =>
+    server.use(
+      http.post(`${BASE}/custom-fields`, () => HttpResponse.json({ Items: fields, ItemCount: fields.length })),
+    );
   const run = (args: object) => textOf(withClient(handleCustomFieldTool), 'customfield_search', args);
 
   it('renders a page exactly', async () => {
     use();
     expect(await run({ searchText: 'room' })).toBe(
       'Found 2 custom fields (showing 2):\n\n' +
-      `• Room Number (Required)\n  Entity: Ticket | Type ID: t1 | ID: f1\n\n` +
-      `• Room Phone\n  Entity: Ticket | Type ID: t2 | ID: f2\n\n` +
-      'Page 1 of 1'
+        `• Room Number (Required)\n  Entity: Ticket | Type ID: t1 | ID: f1\n\n` +
+        `• Room Phone\n  Entity: Ticket | Type ID: t2 | ID: f2\n\n` +
+        'Page 1 of 1',
     );
   });
 
   it('renders a later page exactly', async () => {
     use();
     expect(await run({ searchText: 'room', pageSize: 1, pageIndex: 1 })).toBe(
-      'Found 2 custom fields (showing 1):\n\n• Room Phone\n  Entity: Ticket | Type ID: t2 | ID: f2\n\nPage 2 of 2'
+      'Found 2 custom fields (showing 1):\n\n• Room Phone\n  Entity: Ticket | Type ID: t2 | ID: f2\n\nPage 2 of 2',
     );
   });
 
@@ -74,16 +91,16 @@ describe('issues_search_types output', () => {
     use();
     expect(await run({ searchText: 'projector' })).toBe(
       'Found 2 issue types (showing 2):\n\n' +
-      '• Projector bulb\n  Scope: Global | ID: i1\n\n' +
-      '• Projector remote\n  Scope: Site | ID: i2\n\n' +
-      'Page 1 of 1'
+        '• Projector bulb\n  Scope: Global | ID: i1\n\n' +
+        '• Projector remote\n  Scope: Site | ID: i2\n\n' +
+        'Page 1 of 1',
     );
   });
 
   it('renders a later page exactly', async () => {
     use();
     expect(await run({ searchText: 'projector', pageSize: 1, pageIndex: 1 })).toBe(
-      'Found 2 issue types (showing 1):\n\n• Projector remote\n  Scope: Site | ID: i2\n\nPage 2 of 2'
+      'Found 2 issue types (showing 1):\n\n• Projector remote\n  Scope: Site | ID: i2\n\nPage 2 of 2',
     );
   });
 
@@ -105,16 +122,16 @@ describe('location_search_advanced output', () => {
     use();
     expect(await run({ searchText: 'central' })).toBe(
       'Found 2 locations (showing 2):\n\n' +
-      '• Central High (CHS)\n  Type: School | ID: l1\n\n' +
-      '• Central Annex\n  Type: Unknown | ID: l2\n\n' +
-      'Page 1 of 1'
+        '• Central High (CHS)\n  Type: School | ID: l1\n\n' +
+        '• Central Annex\n  Type: Unknown | ID: l2\n\n' +
+        'Page 1 of 1',
     );
   });
 
   it('renders a later page exactly', async () => {
     use();
     expect(await run({ searchText: 'central', pageSize: 1, pageIndex: 1 })).toBe(
-      'Found 2 locations (showing 1):\n\n• Central Annex\n  Type: Unknown | ID: l2\n\nPage 2 of 2'
+      'Found 2 locations (showing 1):\n\n• Central Annex\n  Type: Unknown | ID: l2\n\nPage 2 of 2',
     );
   });
 
@@ -136,16 +153,16 @@ describe('parts_search output', () => {
     use();
     expect(await run({ searchText: 'hinge' })).toBe(
       'Found 2 parts (showing 2):\n\n' +
-      '• Hinge kit\n  Stock: 4 | Cost: $12.5 | Supplier: Acme\n  ID: p1\n\n' +
-      '• Hinge cover\n  Stock: 0 | Cost: $N/A | Supplier: N/A\n  ID: p2\n\n' +
-      'Page 1 of 1'
+        '• Hinge kit\n  Stock: 4 | Cost: $12.5 | Supplier: Acme\n  ID: p1\n\n' +
+        '• Hinge cover\n  Stock: 0 | Cost: $N/A | Supplier: N/A\n  ID: p2\n\n' +
+        'Page 1 of 1',
     );
   });
 
   it('renders a later page exactly', async () => {
     use();
     expect(await run({ searchText: 'hinge', pageSize: 1, pageIndex: 1 })).toBe(
-      'Found 2 parts (showing 1):\n\n• Hinge cover\n  Stock: 0 | Cost: $N/A | Supplier: N/A\n  ID: p2\n\nPage 2 of 2'
+      'Found 2 parts (showing 1):\n\n• Hinge cover\n  Stock: 0 | Cost: $N/A | Supplier: N/A\n  ID: p2\n\nPage 2 of 2',
     );
   });
 
@@ -157,28 +174,48 @@ describe('parts_search output', () => {
 
 /** One row factory + handler per tool, for the approved behaviour changes. */
 const TOOLS: Array<{
-  tool: string; noun: string; handler: Handler; use: (rows: object[]) => void; row: (i: number) => object; bullet: (i: number) => string;
+  tool: string;
+  noun: string;
+  handler: Handler;
+  use: (rows: object[]) => void;
+  row: (i: number) => object;
+  bullet: (i: number) => string;
 }> = [
   {
-    tool: 'customfield_search', noun: 'custom fields', handler: withClient(handleCustomFieldTool),
-    use: (rows) => server.use(http.post(`${BASE}/custom-fields`, () => HttpResponse.json({ Items: rows, ItemCount: rows.length }))),
-    row: (i) => ({ CustomFieldId: `f${i}`, CustomFieldTypeId: `t${i}`, EntityTypeId: TICKET, IsRequired: false, CustomFieldType: { Name: `Match ${i}` } }),
+    tool: 'customfield_search',
+    noun: 'custom fields',
+    handler: withClient(handleCustomFieldTool),
+    use: (rows) =>
+      server.use(http.post(`${BASE}/custom-fields`, () => HttpResponse.json({ Items: rows, ItemCount: rows.length }))),
+    row: (i) => ({
+      CustomFieldId: `f${i}`,
+      CustomFieldTypeId: `t${i}`,
+      EntityTypeId: TICKET,
+      IsRequired: false,
+      CustomFieldType: { Name: `Match ${i}` },
+    }),
     bullet: (i) => `• Match ${i}\n`,
   },
   {
-    tool: 'issues_search_types', noun: 'issue types', handler: withClient(handleIssuesTool),
+    tool: 'issues_search_types',
+    noun: 'issue types',
+    handler: withClient(handleIssuesTool),
     use: (rows) => server.use(http.post(`${BASE}/issues/types`, paged(rows))),
     row: (i) => ({ IssueTypeId: `i${i}`, Name: `Match ${i}`, Scope: 'Global' }),
     bullet: (i) => `• Match ${i}\n`,
   },
   {
-    tool: 'location_search_advanced', noun: 'locations', handler: withClient(handleLocationTool),
+    tool: 'location_search_advanced',
+    noun: 'locations',
+    handler: withClient(handleLocationTool),
     use: (rows) => server.use(http.get(`${BASE}/locations/all`, paged(rows))),
     row: (i) => ({ LocationId: `l${i}`, Name: `Match ${i}` }),
     bullet: (i) => `• Match ${i}\n`,
   },
   {
-    tool: 'parts_search', noun: 'parts', handler: withClient(handlePartsTool),
+    tool: 'parts_search',
+    noun: 'parts',
+    handler: withClient(handlePartsTool),
     use: (rows) => server.use(http.get(`${BASE}/parts`, paged(rows))),
     row: (i) => ({ PartId: `p${i}`, Name: `Match ${i}` }),
     bullet: (i) => `• Match ${i}\n`,
@@ -208,12 +245,16 @@ describe.each(TOOLS)('$tool paging', ({ tool, noun, handler, use, row, bullet })
 
   it('says a page past the end is past the end instead of "No ... found"', async () => {
     use(rows(2));
-    expect(await textOf(handler, tool, { searchText: 'match', pageIndex: 5 })).toBe(`Page 6 is past the end: 2 ${noun} match (1 page).`);
+    expect(await textOf(handler, tool, { searchText: 'match', pageIndex: 5 })).toBe(
+      `Page 6 is past the end: 2 ${noun} match (1 page).`,
+    );
   });
 
   it('pluralises the page count in the past-the-end message', async () => {
     use(rows(3));
-    expect(await textOf(handler, tool, { searchText: 'match', pageSize: 2, pageIndex: 2 })).toBe(`Page 3 is past the end: 3 ${noun} match (2 pages).`);
+    expect(await textOf(handler, tool, { searchText: 'match', pageSize: 2, pageIndex: 2 })).toBe(
+      `Page 3 is past the end: 3 ${noun} match (2 pages).`,
+    );
   });
 });
 
@@ -222,7 +263,12 @@ describe('location_search_advanced truncation note', () => {
     // 10 full pages of 1000 with more remaining hits the iiqListAll cap.
     const rows = Array.from({ length: 10_500 }, (_, i) => ({ LocationId: `l${i}`, Name: `Site ${i}` }));
     server.use(http.get(`${BASE}/locations/all`, paged(rows)));
-    const text = await textOf(withClient(handleLocationTool), 'location_search_advanced', { searchText: 'site 1' , pageSize: 1 });
-    expect(text.endsWith('\n\nNote: the full list was too large to read completely; results may be incomplete.')).toBe(true);
+    const text = await textOf(withClient(handleLocationTool), 'location_search_advanced', {
+      searchText: 'site 1',
+      pageSize: 1,
+    });
+    expect(text.endsWith('\n\nNote: the full list was too large to read completely; results may be incomplete.')).toBe(
+      true,
+    );
   });
 });

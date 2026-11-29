@@ -56,26 +56,26 @@ describe.skip('MCP Server E2E Tests', () => {
 
       // Check for core tools
       const toolNames = tools.map((t: any) => t.name);
-      
+
       // Connection tool
       expect(toolNames).toContain('test_connection');
-      
+
       // Ticket tools
       expect(toolNames).toContain('ticket_create');
       expect(toolNames).toContain('ticket_search');
       expect(toolNames).toContain('ticket_get');
       expect(toolNames).toContain('ticket_update');
       expect(toolNames).toContain('ticket_close');
-      
+
       // Asset tools
       expect(toolNames).toContain('asset_search');
       expect(toolNames).toContain('asset_get_by_tag');
       expect(toolNames).toContain('asset_get');
-      
+
       // User tools
       expect(toolNames).toContain('user_search');
       expect(toolNames).toContain('user_get');
-      
+
       // Location tools
       expect(toolNames).toContain('location_list_all');
       expect(toolNames).toContain('location_search');
@@ -83,7 +83,7 @@ describe.skip('MCP Server E2E Tests', () => {
 
     it('should have proper tool descriptions', async () => {
       const tools = await client.listTools();
-      
+
       const createTicketTool = tools.find((t: any) => t.name === 'ticket_create');
       expect(createTicketTool?.description).toContain('K-12');
       expect(createTicketTool?.description).toContain('support ticket');
@@ -179,9 +179,7 @@ describe.skip('MCP Server E2E Tests', () => {
 
   describe('Error Handling', () => {
     it('should handle invalid tool name', async () => {
-      await expect(
-        client.callTool('invalid_tool_name')
-      ).rejects.toThrow();
+      await expect(client.callTool('invalid_tool_name')).rejects.toThrow();
     });
 
     it('should handle missing required parameters', async () => {

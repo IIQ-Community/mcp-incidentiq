@@ -1,9 +1,9 @@
 /**
  * TICKET TOOLS - UPDATED 2025-01-08
- * 
+ *
  * Major discovery: Many more ticket endpoints are working than previously thought!
  * The API key has sufficient permissions for most ticket operations.
- * 
+ *
  * Working endpoints validated on 2025-01-08:
  * - 21 out of 29 tested endpoints are functional
  * - Search, status updates, priority management all work
@@ -25,13 +25,7 @@ import {
   PaginatedResponse,
   TicketSearchArgs,
 } from '../types/common.js';
-import {
-  buildTicketFilters,
-  filterByStatusId,
-  formatTicketStatus,
-  isValidEmail,
-} from './ticket-search.js';
-
+import { buildTicketFilters, filterByStatusId, formatTicketStatus, isValidEmail } from './ticket-search.js';
 
 /** "Agent (Team)", whichever parts are set, or "Unassigned". */
 function formatAssignee(ticket: TicketDetail): string {
@@ -45,7 +39,8 @@ export const ticketTools: ToolDefinition[] = [
   // Search and List Operations
   {
     name: 'ticket_search',
-    description: 'Search for tickets with optional facet filters (status/agent/team/location) and pagination. Within a facet multiple values are OR; across facets they are AND. Without statusIds, every ticket state (open and closed) is returned.',
+    description:
+      'Search for tickets with optional facet filters (status/agent/team/location) and pagination. Within a facet multiple values are OR; across facets they are AND. Without statusIds, every ticket state (open and closed) is returned.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -126,7 +121,7 @@ export const ticketTools: ToolDefinition[] = [
       required: [],
     },
   },
-  
+
   // Ticket Details
   {
     name: 'ticket_get_assets',
@@ -156,7 +151,7 @@ export const ticketTools: ToolDefinition[] = [
       required: ['ticketId'],
     },
   },
-  
+
   // Status Updates
   {
     name: 'ticket_update_status',
@@ -177,7 +172,7 @@ export const ticketTools: ToolDefinition[] = [
       required: ['ticketId', 'status'],
     },
   },
-  
+
   // Priority and Sensitivity
   {
     name: 'ticket_set_urgency',
@@ -215,7 +210,7 @@ export const ticketTools: ToolDefinition[] = [
       required: ['ticketId', 'isSensitive'],
     },
   },
-  
+
   // Issue Management
   {
     name: 'ticket_confirm_issue',
@@ -235,7 +230,7 @@ export const ticketTools: ToolDefinition[] = [
       required: ['ticketId', 'isConfirmed'],
     },
   },
-  
+
   // Ticket Actions
   {
     name: 'ticket_cancel',
@@ -288,7 +283,7 @@ export const ticketTools: ToolDefinition[] = [
       required: ['ticketId', 'originalTicketId'],
     },
   },
-  
+
   // Wizard Operations (kept for compatibility)
   {
     name: 'ticket_get_wizards',
@@ -327,15 +322,15 @@ export async function handleTicketTool(name: string, args: any, client: Incident
         if (searchArgs.agentEmails && searchArgs.agentEmails.length > 0) {
           const malformed = searchArgs.agentEmails.filter((email) => !isValidEmail(email));
           if (malformed.length > 0) {
-            return errorResult(`Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`);
+            return errorResult(
+              `Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`,
+            );
           }
           const unresolved: string[] = [];
           for (const email of searchArgs.agentEmails) {
             // IIQ ignores SearchText on POST /users; the `email` facet is the lookup that narrows.
             const userResult = await client.searchUsers({ Filters: [{ Facet: 'email', Value: email }] });
-            const match = userResult.Items.find(
-              (user) => (user.Email ?? '').toLowerCase() === email.toLowerCase()
-            );
+            const match = userResult.Items.find((user) => (user.Email ?? '').toLowerCase() === email.toLowerCase());
             if (match?.UserId) {
               resolvedAgentIds.push(match.UserId);
             } else {
@@ -430,18 +425,23 @@ export async function handleTicketTool(name: string, args: any, client: Incident
           };
         }
 
-        const ticketList = pageItems.map((ticket) =>
-          `- #${ticket.TicketNumber}: ${ticket.Subject}\n  Status: ${formatTicketStatus(ticket)}\n  Created: ${ticket.CreatedDate}\n  ID: ${ticket.TicketId}`
-        ).join('\n\n');
+        const ticketList = pageItems
+          .map(
+            (ticket) =>
+              `- #${ticket.TicketNumber}: ${ticket.Subject}\n  Status: ${formatTicketStatus(ticket)}\n  Created: ${ticket.CreatedDate}\n  ID: ${ticket.TicketId}`,
+          )
+          .join('\n\n');
 
         return {
-          content: [{
-            type: 'text',
-            text: `Found ${totalCount} tickets (showing ${pageItems.length}):\n\n${ticketList}\n\nPage ${pageIndex + 1} of ${totalPages}${truncationNote}`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `Found ${totalCount} tickets (showing ${pageItems.length}):\n\n${ticketList}\n\nPage ${pageIndex + 1} of ${totalPages}${truncationNote}`,
+            },
+          ],
         };
       }
-      
+
       case 'ticket_get': {
         const response = await client.request<IIQItemResponse<TicketDetail>>({
           method: 'GET',
@@ -459,7 +459,7 @@ export async function handleTicketTool(name: string, args: any, client: Incident
             ],
           };
         }
-        
+
         return {
           content: [
             {
@@ -480,13 +480,13 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_get_statuses': {
         const response = await client.request<PaginatedResponse<TicketStatus>>({
           method: 'GET',
           url: '/tickets/statuses',
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
             content: [
@@ -497,11 +497,12 @@ ID: ${ticket.TicketId}`,
             ],
           };
         }
-        
-        const statusList = response.Items.map((s: TicketStatus) =>
-          `- ${s.StepName && s.StepName !== s.StatusName ? `${s.StepName} (${s.StatusName})` : s.StatusName}${s.IsClosed ? ' [closed]' : ''}\n  ID: ${s.TicketStatusTypeId}`
+
+        const statusList = response.Items.map(
+          (s: TicketStatus) =>
+            `- ${s.StepName && s.StepName !== s.StatusName ? `${s.StepName} (${s.StatusName})` : s.StatusName}${s.IsClosed ? ' [closed]' : ''}\n  ID: ${s.TicketStatusTypeId}`,
         ).join('\n\n');
-        
+
         return {
           content: [
             {
@@ -511,13 +512,13 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_get_priorities': {
         const response = await client.request<PaginatedResponse<TicketPriority>>({
           method: 'GET',
           url: '/tickets/priorities',
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
             content: [
@@ -528,11 +529,11 @@ ID: ${ticket.TicketId}`,
             ],
           };
         }
-        
-        const priorityList = response.Items.map((p: TicketPriority) => 
-          `- ${p.Name} (Level: ${p.Level})\n  ID: ${p.TicketPriorityId}`
+
+        const priorityList = response.Items.map(
+          (p: TicketPriority) => `- ${p.Name} (Level: ${p.Level})\n  ID: ${p.TicketPriorityId}`,
         ).join('\n\n');
-        
+
         return {
           content: [
             {
@@ -542,14 +543,14 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       // Ticket Details
       case 'ticket_get_assets': {
         const response = await client.request<PaginatedResponse<any>>({
           method: 'GET',
           url: `/tickets/${pathSegment(args.ticketId)}/assets`,
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
             content: [
@@ -560,11 +561,12 @@ ID: ${ticket.TicketId}`,
             ],
           };
         }
-        
-        const assetList = response.Items.map((a: any) => 
-          `- ${a.Name || a.AssetTag}\n  Type: ${a.AssetTypeName}\n  Serial: ${a.SerialNumber || 'N/A'}\n  ID: ${a.AssetId}`
+
+        const assetList = response.Items.map(
+          (a: any) =>
+            `- ${a.Name || a.AssetTag}\n  Type: ${a.AssetTypeName}\n  Serial: ${a.SerialNumber || 'N/A'}\n  ID: ${a.AssetId}`,
         ).join('\n\n');
-        
+
         return {
           content: [
             {
@@ -574,11 +576,11 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_get_sla':
         // #118 D8: shares sla_get_ticket_status's rule, so a TicketId-only record reads as "no SLA".
         return formatTicketSla(args.ticketId, await client.getTicketSLA(args.ticketId));
-      
+
       // Status Updates
       case 'ticket_update_status': {
         const endpoint = `/tickets/${pathSegment(args.ticketId)}/status/${pathSegment(args.status)}`;
@@ -586,7 +588,7 @@ ID: ${ticket.TicketId}`,
           method: 'POST',
           url: endpoint,
         });
-        
+
         return {
           content: [
             {
@@ -596,18 +598,18 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       // Priority and Sensitivity
       case 'ticket_set_urgency': {
-        const endpoint = args.isUrgent 
+        const endpoint = args.isUrgent
           ? `/tickets/${pathSegment(args.ticketId)}/mark-urgent`
           : `/tickets/${pathSegment(args.ticketId)}/mark-not-urgent`;
-        
+
         await client.request<Ticket>({
           method: 'POST',
           url: endpoint,
         });
-        
+
         return {
           content: [
             {
@@ -617,17 +619,17 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_set_sensitivity': {
-        const endpoint = args.isSensitive 
+        const endpoint = args.isSensitive
           ? `/tickets/${pathSegment(args.ticketId)}/mark-sensitive`
           : `/tickets/${pathSegment(args.ticketId)}/mark-not-sensitive`;
-        
+
         await client.request<Ticket>({
           method: 'POST',
           url: endpoint,
         });
-        
+
         return {
           content: [
             {
@@ -637,18 +639,18 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       // Issue Management
       case 'ticket_confirm_issue': {
-        const endpoint = args.isConfirmed 
+        const endpoint = args.isConfirmed
           ? `/tickets/${pathSegment(args.ticketId)}/confirm-issue`
           : `/tickets/${pathSegment(args.ticketId)}/unconfirm-issue`;
-        
+
         await client.request<Ticket>({
           method: 'POST',
           url: endpoint,
         });
-        
+
         return {
           content: [
             {
@@ -658,14 +660,14 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       // Ticket Actions
       case 'ticket_cancel': {
         await client.request<Ticket>({
           method: 'POST',
           url: `/tickets/${pathSegment(args.ticketId)}/cancel`,
         });
-        
+
         return {
           content: [
             {
@@ -675,17 +677,18 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_unassign': {
-        const endpoint = args.unassignFrom === 'sla' 
-          ? `/tickets/${pathSegment(args.ticketId)}/unassign-sla`
-          : `/tickets/${pathSegment(args.ticketId)}/unassign/${pathSegment(args.unassignFrom)}`;
-        
+        const endpoint =
+          args.unassignFrom === 'sla'
+            ? `/tickets/${pathSegment(args.ticketId)}/unassign-sla`
+            : `/tickets/${pathSegment(args.ticketId)}/unassign/${pathSegment(args.unassignFrom)}`;
+
         await client.request<Ticket>({
           method: 'POST',
           url: endpoint,
         });
-        
+
         return {
           content: [
             {
@@ -695,13 +698,13 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_mark_duplicate': {
         await client.request<Ticket>({
           method: 'POST',
           url: `/tickets/${pathSegment(args.ticketId)}/mark-as-duplicate/${pathSegment(args.originalTicketId)}`,
         });
-        
+
         return {
           content: [
             {
@@ -711,14 +714,14 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       // Wizard Operations (kept for compatibility)
       case 'ticket_get_wizards': {
         const response = await client.request<any>({
           method: 'GET',
-          url: '/tickets/wizards'
+          url: '/tickets/wizards',
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
             content: [
@@ -729,11 +732,12 @@ ID: ${ticket.TicketId}`,
             ],
           };
         }
-        
-        const wizardList = response.Items.map((w: any) => 
-          `- ${w.Name}${w.Icon ? ` (${w.Icon})` : ''}\n  ID: ${w.TicketWizardCategoryId}\n  Product: ${w.ProductId}\n  ${w.Description || 'No description'}`
+
+        const wizardList = response.Items.map(
+          (w: any) =>
+            `- ${w.Name}${w.Icon ? ` (${w.Icon})` : ''}\n  ID: ${w.TicketWizardCategoryId}\n  Product: ${w.ProductId}\n  ${w.Description || 'No description'}`,
         ).join('\n\n');
-        
+
         return {
           content: [
             {
@@ -743,13 +747,13 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       case 'ticket_get_wizards_by_site': {
         const response = await client.request<any>({
           method: 'GET',
-          url: `/tickets/wizards/site/${pathSegment(args.siteId)}`
+          url: `/tickets/wizards/site/${pathSegment(args.siteId)}`,
         });
-        
+
         if (!response?.Items || response.Items.length === 0) {
           return {
             content: [
@@ -760,11 +764,12 @@ ID: ${ticket.TicketId}`,
             ],
           };
         }
-        
-        const wizardList = response.Items.map((w: any) => 
-          `- ${w.Name}${w.Icon ? ` (${w.Icon})` : ''}\n  ID: ${w.TicketWizardCategoryId}\n  ${w.Description || 'No description'}`
+
+        const wizardList = response.Items.map(
+          (w: any) =>
+            `- ${w.Name}${w.Icon ? ` (${w.Icon})` : ''}\n  ID: ${w.TicketWizardCategoryId}\n  ${w.Description || 'No description'}`,
         ).join('\n\n');
-        
+
         return {
           content: [
             {
@@ -774,7 +779,7 @@ ID: ${ticket.TicketId}`,
           ],
         };
       }
-      
+
       default:
         return errorResult(`Error: Unknown ticket tool "${name}".`);
     }

@@ -14,11 +14,11 @@ describe('syncReleaseVersion', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-rel-'));
     fs.writeFileSync(
       path.join(tmp, 'package.json'),
-      JSON.stringify({ name: 'demo', version: '0.0.0', scripts: { build: 'tsc' } }, null, 2) + '\n'
+      JSON.stringify({ name: 'demo', version: '0.0.0', scripts: { build: 'tsc' } }, null, 2) + '\n',
     );
     fs.writeFileSync(
       path.join(tmp, 'CITATION.cff'),
-      'cff-version: 1.2.0\ntitle: "Demo"\nversion: 0.0.0\ndate-released: "2000-01-01"\nlicense: MIT\n'
+      'cff-version: 1.2.0\ntitle: "Demo"\nversion: 0.0.0\ndate-released: "2000-01-01"\nlicense: MIT\n',
     );
   });
 
@@ -54,7 +54,7 @@ describe('syncReleaseVersion', () => {
     fs.mkdirSync(path.join(tmp, 'src'));
     fs.writeFileSync(
       path.join(tmp, 'src', 'index.ts'),
-      "const server = new Server(\n  {\n    name: 'demo',\n    version: '0.0.0',\n  },\n);\n"
+      "const server = new Server(\n  {\n    name: 'demo',\n    version: '0.0.0',\n  },\n);\n",
     );
     syncReleaseVersion('1.2.3', { date: '2030-05-01', cwd: tmp });
     const idx = fs.readFileSync(path.join(tmp, 'src', 'index.ts'), 'utf8');
@@ -69,8 +69,8 @@ describe('syncReleaseVersion', () => {
       JSON.stringify(
         { name: 'demo', version: '0.0.0', lockfileVersion: 3, packages: { '': { name: 'demo', version: '0.0.0' } } },
         null,
-        2
-      ) + '\n'
+        2,
+      ) + '\n',
     );
     syncReleaseVersion('1.2.3', { date: '2030-05-01', cwd: tmp });
     const lock = JSON.parse(fs.readFileSync(path.join(tmp, 'package-lock.json'), 'utf8'));
