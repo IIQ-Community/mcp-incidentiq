@@ -242,7 +242,7 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
         const reportId: unknown = args?.reportId;
         // typeof first: RegExp.test coerces, so ['<guid>'] would otherwise pass.
         if (typeof reportId !== 'string' || !GUID.test(reportId)) {
-          return text('reportId must be a report GUID (use analytics_list_reports)');
+          return errorResult('reportId must be a report GUID (use analytics_list_reports)');
         }
         const id = pathSegment(reportId);
         // allSettled: an elements failure must not discard a successful detail.

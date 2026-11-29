@@ -12,8 +12,27 @@ const GUID = '0b3c9a2e-1f4d-4a6b-9c8e-7d5f3a1b2c4d';
 const STUDENT = 'Zebulon Quixote-Student';
 
 describe('redactPath', () => {
+  // Every value position of every route, filled with every route word, prints {value} there (Codex review).
+  it('never prints a caller value, even one equal to a route word', () => {
+    const templates = ROUTE_TEMPLATES.map((t) => t.split('/').filter(Boolean));
+    const words = [...new Set(templates.flat().filter((part) => part !== '*'))];
+    for (const template of templates) {
+      template.forEach((part, i) => {
+        if (part !== '*') return;
+        for (const word of words) {
+          const path = `/${template.map((p, j) => (j === i ? word : p === '*' ? 'x' : p)).join('/')}`;
+          expect(redactPath(path).split('/').filter(Boolean)[i], path).toBe('{value}');
+        }
+      });
+    }
+  });
+
   it.each([
-    ['/tickets/statuses', '/tickets/statuses'],
+    // /tickets/statuses also fits /tickets/{id}, so the segment could be a caller value: redacted.
+    ['/tickets/statuses', '/tickets/{value}'],
+    // Codex review: a lookup value equal to a route word must not be printed via an overlapping template.
+    ['/assets/assettag/activities', '/assets/{value}/{value}'],
+    ['/assets/serial/activities', '/assets/{value}/{value}'],
     [`/tickets/${GUID}`, '/tickets/{value}'],
     [`/tickets/${GUID}/mark-urgent`, '/tickets/{value}/mark-urgent'],
     ['/assets/assettag/chromebook-12', '/assets/assettag/{value}'],

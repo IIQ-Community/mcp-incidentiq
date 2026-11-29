@@ -327,12 +327,7 @@ export async function handleTicketTool(name: string, args: any, client: Incident
         if (searchArgs.agentEmails && searchArgs.agentEmails.length > 0) {
           const malformed = searchArgs.agentEmails.filter((email) => !isValidEmail(email));
           if (malformed.length > 0) {
-            return {
-              content: [{
-                type: 'text',
-                text: `Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`,
-              }],
-            };
+            return errorResult(`Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`);
           }
           const unresolved: string[] = [];
           for (const email of searchArgs.agentEmails) {
@@ -348,12 +343,8 @@ export async function handleTicketTool(name: string, args: any, client: Incident
             }
           }
           if (unresolved.length > 0) {
-            return {
-              content: [{
-                type: 'text',
-                text: `No user found for: ${unresolved.join(', ')}. Verify the email address(es).`,
-              }],
-            };
+            // The requested agent filter cannot be applied, so the search is not run: a failed call.
+            return errorResult(`No user found for: ${unresolved.join(', ')}. Verify the email address(es).`);
           }
         }
 

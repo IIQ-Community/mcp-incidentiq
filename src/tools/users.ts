@@ -102,8 +102,9 @@ export const userTools: ToolDefinition[] = [
         },
         userType: {
           type: 'string',
-          enum: ['Student', 'Staff', 'Parent', 'Agent'],
-          description: 'Filter by user type for FERPA compliance',
+          // No enum: the value is matched case-insensitively against the district's own roles (#96), and an
+          // unknown role lists the available ones.
+          description: "Filter by the district's role name, case-insensitive (e.g. Student, Staff, Parent, Agent)",
         },
         grade: {
           type: 'string',
@@ -612,14 +613,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
 
         const user = response?.Item || response;
 
-        if (!user) {
-          return {
-            content: [{
-              type: 'text',
-              text: 'Unable to retrieve current user information.',
-            }],
-          };
-        }
+        if (!user) return errorResult('Unable to retrieve current user information.');
 
         return {
           content: [{

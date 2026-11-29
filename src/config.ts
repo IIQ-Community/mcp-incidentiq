@@ -39,8 +39,14 @@ const API_PATHS = new Set(['/api/v1.0', '/api/v1.0/']);
 /** Characters Node accepts in an HTTP header value: tab, visible ASCII, space and Latin-1. */
 const HEADER_UNSAFE = /[^\t\x20-\x7E\x80-\xFF]/;
 const WHOLE_NUMBER = /^\d+$/;
+/**
+ * new URL() strips or normalises whitespace, control characters and backslashes, but axios sends the raw
+ * string, so a value like "https://x/api/v1.0 " would be checked as one URL and requested as another.
+ */
+const URL_UNSAFE = /[\s\x00-\x1F\x7F\\]/;
 
 function isApiUrl(value: string): boolean {
+  if (URL_UNSAFE.test(value)) return false;
   let url: URL;
   try {
     url = new URL(value);

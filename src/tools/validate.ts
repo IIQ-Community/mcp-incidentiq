@@ -40,9 +40,9 @@ function constrainProperty(key: string, prop: Property): Property {
   if (isGuidArray(key, prop)) return { ...prop, items: { ...prop.items, pattern: GUID_PATTERN } };
   if (key === 'pageSize' && prop.type === 'number') {
     const max = documentedMax(prop);
-    return { ...prop, minimum: 1, ...(max === undefined ? {} : { maximum: max }) };
+    return { ...prop, minimum: 1, multipleOf: 1, ...(max === undefined ? {} : { maximum: max }) };
   }
-  if (key === 'pageIndex' && prop.type === 'number') return { ...prop, minimum: 0 };
+  if (key === 'pageIndex' && prop.type === 'number') return { ...prop, minimum: 0, multipleOf: 1 };
   return prop;
 }
 
@@ -85,6 +85,8 @@ function describe(error: ErrorObject): string {
       return `${field} must be a GUID`;
     case 'enum':
       return `${field} must be one of ${(error.params.allowedValues as unknown[]).join(', ')}`;
+    case 'multipleOf':
+      return `${field} must be a whole number`;
     case 'minimum':
     case 'maximum':
       return `${field} must be ${bounds(error.parentSchema as Property)}`;

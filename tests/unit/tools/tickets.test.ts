@@ -396,6 +396,7 @@ describe('ticket_search facet filtering', () => {
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['notanemail'] }, testClient());
     expect(result.content[0].text as string).toContain('Invalid email');
+    expect(result.isError).toBe(true);
     expect(postTicketsCalled).toBe(false);
   });
 
@@ -412,6 +413,7 @@ describe('ticket_search facet filtering', () => {
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['ghost@example.org'] }, testClient());
     expect(result.content[0].text as string).toContain('No user found for');
+    expect(result.isError).toBe(true);
     expect(postTicketsCalled).toBe(false);
   });
 

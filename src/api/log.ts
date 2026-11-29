@@ -37,21 +37,18 @@ const TEMPLATES = ROUTE_TEMPLATES.map((t) => t.split('/').filter(Boolean));
 const ROOTS = new Set(TEMPLATES.map((t) => t[0]));
 const VALUE = '{value}';
 
-/** The template with the most literal matches for these segments, or undefined when none fits. */
-function bestTemplate(segments: string[]): string[] | undefined {
-  let best: string[] | undefined;
-  let bestScore = -1;
-  for (const template of TEMPLATES) {
-    if (template.length !== segments.length) continue;
-    let score = 0;
-    const fits = template.every((part, i) => {
-      if (part === '*') return true;
-      score++;
-      return part === segments[i];
-    });
-    if (fits && score > bestScore) [best, bestScore] = [template, score];
-  }
-  return best;
+/**
+ * Positions that are a route literal in EVERY template fitting these segments, or undefined when none fits.
+ * A caller value can equal a route word: the asset tag "activities" gives /assets/assettag/activities, which
+ * also fits the asset-activities template (assets, value, activities). A position that any fitting template
+ * treats as a value is therefore never printed.
+ */
+function literalPositions(segments: string[]): boolean[] | undefined {
+  const fitting = TEMPLATES.filter(
+    (template) => template.length === segments.length && template.every((part, i) => part === '*' || part === segments[i]),
+  );
+  if (fitting.length === 0) return undefined;
+  return segments.map((_, i) => fitting.every((template) => template[i] !== '*'));
 }
 
 function plural(n: number): string {
@@ -63,9 +60,9 @@ export function redactPath(url: string, params?: Record<string, unknown>): strin
   const [rawPath, query = ''] = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split('?', 2);
   const segments = rawPath.split('/').filter(Boolean);
   if (segments[0] === 'api' && segments[1] === 'v1.0') segments.splice(0, 2);
-  const template = bestTemplate(segments);
+  const literal = literalPositions(segments);
   const kept = segments.map((segment, i) => {
-    if (template) return template[i] === '*' ? VALUE : segment;
+    if (literal) return literal[i] ? segment : VALUE;
     return i === 0 && ROOTS.has(segment) ? segment : VALUE;
   });
   const count = new URLSearchParams(query).size + Object.keys(params ?? {}).length;

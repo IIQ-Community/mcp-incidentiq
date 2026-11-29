@@ -107,7 +107,7 @@ describe('stdio protocol', () => {
     expect(refused.content[0].text).toBe('Error: Invalid arguments for ticket_set_urgency: isUrgent must be boolean');
     for (const line of lines) expect(JSON.parse(line)).toMatchObject({ jsonrpc: '2.0' });
     expect(requests).toBe(1);
-    expect(result.stderr).toContain('[IIQ API] GET /tickets/statuses');
+    expect(result.stderr).toContain('[IIQ API] GET /tickets/{value}');
     expect(result.stderr).not.toContain(KEY);
   });
 });

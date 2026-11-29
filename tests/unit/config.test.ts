@@ -91,7 +91,13 @@ describe('loadSettings', () => {
     'https://district.incidentiq.com/api/v1.0?x=1',
     'https://district.incidentiq.com/api/v1.0#frag',
     'not a url',
-  ])('rejects base URL %s without echoing it', (url) => {
+    // Codex review: new URL() would strip these, but axios sends the raw string (e.g. /api/v1.0%20/...).
+    'https://district.incidentiq.com/api/v1.0 ',
+    ' https://district.incidentiq.com/api/v1.0',
+    'https://district.incidentiq.com/api/v1.0\n',
+    'https://district.incident\tiq.com/api/v1.0',
+    'https://district.incidentiq.com\\api/v1.0',
+  ])('rejects base URL %j without echoing it', (url) => {
     const message = failure({ ...base, IIQ_API_BASE_URL: url });
     expect(message).toBe('IIQ_API_BASE_URL must use https and end in /api/v1.0');
   });

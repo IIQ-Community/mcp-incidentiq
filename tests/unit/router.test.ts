@@ -161,6 +161,7 @@ describe('tool router', () => {
     const text = (await moduleCall('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be a report GUID/);
+    expect((await moduleCall('analytics_get_report', { reportId: '../users/me' })).isError).toBe(true);
   });
 
   it.each([
@@ -334,22 +335,43 @@ describe('tool router', () => {
 describe('isError', () => {
   const router = createToolRouter();
   const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
-  const FAILURE_TEXT = /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error)|may not be available/;
-  const argsFor = (tool: { inputSchema: Record<string, unknown> }) =>
-    Object.fromEntries(((tool.inputSchema.required as string[] | undefined) ?? []).map((key) => [key, GUID]));
+  const FAILURE_TEXT =
+    /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error|Unable to retrieve current user)|may not be available/;
+  // Schema-valid values for every required field, so each call passes validation and reaches its handler
+  // (a GUID for every boolean or enum would be refused by the router and never test the handler; Codex review).
+  const valueFor = (prop: { type?: string; enum?: unknown[] }): unknown => {
+    if (prop.enum) return prop.enum[0];
+    if (prop.type === 'boolean') return false;
+    if (prop.type === 'number') return 1;
+    if (prop.type === 'array') return [GUID];
+    return GUID;
+  };
+  const argsFor = (tool: { inputSchema: Record<string, unknown> }) => {
+    const props = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string; enum?: unknown[] }>;
+    const required = (tool.inputSchema.required as string[] | undefined) ?? [];
+    return Object.fromEntries(required.map((key) => [key, valueFor(props[key] ?? {})]));
+  };
 
   it.each([500, 404, 401])('matches the failure text for every tool when IIQ answers %s', async (status) => {
-    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status })));
+    let requests = 0;
+    server.use(http.all(`${BASE}/*`, () => { requests++; return HttpResponse.json({ Message: 'nope' }, { status }); }));
     const wrong: string[] = [];
+    const noRequest: string[] = [];
     let failures = 0;
     for (const tool of router.listTools()) {
+      const before = requests;
       const result = await router.callTool(tool.name, argsFor(tool));
       const text = result.content.map((c) => c.text).join('\n');
+      expect(text, tool.name).not.toMatch(/^Error: Invalid arguments/);
+      // user_get_current needs a key whose token carries a user ID; the test key has none, so it answers
+      // without a request (covered by its own tests).
+      if (requests === before && tool.name !== 'user_get_current') noRequest.push(tool.name);
       const failed = FAILURE_TEXT.test(text);
       if (failed) failures++;
       if ((result.isError === true) !== failed) wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
     }
     expect(wrong).toEqual([]);
+    expect(noRequest).toEqual([]);
     expect(failures).toBeGreaterThan(50);
   });
 

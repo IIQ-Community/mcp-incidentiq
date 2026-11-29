@@ -39,6 +39,12 @@ describe('GUID fields (D4)', () => {
     expect(GUID_FIELDS).toHaveLength(58);
   });
 
+  it('leaves user_search_advanced userType free-form: district roles are resolved by name (#96)', () => {
+    for (const userType of ['parent', 'Parent / Guardian', 'Janitor']) {
+      expect(validateArgs(tool('user_search_advanced'), { userType }), userType).toMatchObject({ ok: true });
+    }
+  });
+
   it('leaves the customfield entityType fields free-form', () => {
     for (const name of ['customfield_search', 'customfield_get_all', 'customfield_get_required']) {
       expect(validateArgs(tool(name), { entityType: 'Ticket' })).toMatchObject({ ok: true });
@@ -85,6 +91,12 @@ describe('paging bounds (D11)', () => {
       ok: false, message: 'Error: Invalid arguments for asset_get_by_room: pageIndex must be at least 0',
     });
     expect(validateArgs(tool('asset_get_by_room'), { roomId: GUID, pageSize: 5000 })).toMatchObject({ ok: true });
+    expect(validateArgs(tool('ticket_search'), { pageSize: 1.5 })).toEqual({
+      ok: false, message: 'Error: Invalid arguments for ticket_search: pageSize must be a whole number',
+    });
+    expect(validateArgs(tool('ticket_search'), { pageIndex: 0.5 })).toEqual({
+      ok: false, message: 'Error: Invalid arguments for ticket_search: pageIndex must be a whole number',
+    });
     for (const t of tools) {
       const props = (t.inputSchema.properties ?? {}) as Record<string, any>;
       if (props.pageSize) expect(props.pageSize.minimum, t.name).toBe(1);
