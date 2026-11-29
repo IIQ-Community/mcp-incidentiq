@@ -6,11 +6,21 @@ export interface ToolResult {
   isError?: boolean;
 }
 
+/** MCP tool behaviour hints (see src/tools/metadata.ts). */
+export interface ToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
 /** Tool definition as advertised by ListTools (the modules declare `inputSchema.type` as a plain string). */
 export interface ToolDefinition {
   name: string;
+  title?: string;
   description?: string;
   inputSchema: Record<string, unknown>;
+  annotations?: ToolAnnotations;
 }
 
 export type ToolHandler = (name: string, args: any) => Promise<unknown>;

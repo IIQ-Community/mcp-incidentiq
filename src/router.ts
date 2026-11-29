@@ -13,6 +13,7 @@ import { viewTools, handleViewTool } from './tools/views.js';
 import { notificationTools, handleNotificationTool } from './tools/notifications.js';
 import { analyticsTools, handleAnalyticsTool } from './tools/analytics.js';
 import { errorResult, type ToolDefinition, type ToolHandler, type ToolResult } from './tools/result.js';
+import { annotationsFor, TOOL_TITLES } from './tools/metadata.js';
 import { constrainSchema, validateArgs } from './tools/validate.js';
 
 export type { ToolDefinition, ToolResult } from './tools/result.js';
@@ -80,8 +81,13 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     }
   }
 
-  // Advertised schemas carry the GUID patterns and paging bounds that callTool enforces (Spec A, C2).
-  const tools = [testConnectionTool, ...routes.flatMap((route) => route.tools)].map(constrainSchema);
+  // Advertised schemas carry the GUID patterns and paging bounds that callTool enforces (Spec A, C2), plus
+  // each tool's title and behaviour hints (D17).
+  const tools = [testConnectionTool, ...routes.flatMap((route) => route.tools)].map((tool) => ({
+    ...constrainSchema(tool),
+    title: TOOL_TITLES[tool.name],
+    annotations: annotationsFor(tool.name),
+  }));
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
   return {
