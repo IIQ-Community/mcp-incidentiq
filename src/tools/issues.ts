@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import {
   IIQ_LIST_BODY, formatListPage, iiqListAll, mapLimit, matchesText, normalizePageIndex, normalizePageSize, withTruncationNote,
@@ -417,12 +417,7 @@ ID: ${type.IssueTypeId}`,
       if (name.includes('classroom') || name.includes('student')) {
         return errorResult('This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.');
       }
-      return {
-        content: [{
-          type: 'text',
-          text: 'Issue or resource not found.',
-        }],
-      };
+      return notFoundResult('Issue or resource not found.', args);
     }
     
     return errorResult(`Error: ${error.message}`);

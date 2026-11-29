@@ -69,6 +69,18 @@ function headerValue(name: SettingName, value: string | undefined): string | und
   return value;
 }
 
+/**
+ * An optional header setting: unset when absent, but a value that is set must be non-blank (plan settings table).
+ * A blank IIQ_SITE_ID would otherwise drop the site selector without a word (Codex review).
+ */
+function optionalHeader(name: SettingName, value: string | undefined): string | undefined {
+  const header = headerValue(name, value);
+  if (value !== undefined && header === undefined) {
+    throw new ConfigError(`${name} is set but blank: give it a value or remove it`);
+  }
+  return header;
+}
+
 function wholeNumber(value: string | undefined, fallback: number, min: number, max: number, message: string): number {
   if (value === undefined || value.trim() === '') return fallback;
   const n = WHOLE_NUMBER.test(value.trim()) ? Number(value.trim()) : Number.NaN;
@@ -106,8 +118,8 @@ export function loadSettings(
       'IIQ_API_TIMEOUT must be a whole number of milliseconds between 1000 and 120000'),
     ticketFilterMaxPages: wholeNumber(read('IIQ_TICKET_FILTER_MAX_PAGES'), 5, 1, 50,
       'IIQ_TICKET_FILTER_MAX_PAGES must be a whole number between 1 and 50'),
-    siteId: headerValue('IIQ_SITE_ID', read('IIQ_SITE_ID')),
-    productIdTickets: headerValue('IIQ_PRODUCT_ID_TICKETS', read('IIQ_PRODUCT_ID_TICKETS')),
+    siteId: optionalHeader('IIQ_SITE_ID', read('IIQ_SITE_ID')),
+    productIdTickets: optionalHeader('IIQ_PRODUCT_ID_TICKETS', read('IIQ_PRODUCT_ID_TICKETS')),
     debugApi: debugOn(read('DEBUG_API')),
   };
 }

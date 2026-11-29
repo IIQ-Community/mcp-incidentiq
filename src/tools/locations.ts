@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import { formatListPage, iiqListAll, iiqServerTotal, matchesText, withTruncationNote } from '../api/paging.js';
@@ -585,12 +585,7 @@ ID: ${location.LocationId}`,
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
-      return {
-        content: [{
-          type: 'text',
-          text: 'Location or resource not found.',
-        }],
-      };
+      return notFoundResult('Location or resource not found.', args);
     }
     
     return errorResult(`Error: ${error.message}`);

@@ -232,8 +232,8 @@ if a value is missing or breaks its rule; values are never printed.
 | `IIQ_API_KEY` | required | Your IncidentIQ API key; must be a valid HTTP header value (no line breaks) |
 | `IIQ_API_TIMEOUT` | `30000` | Request timeout in milliseconds, a whole number from 1000 to 120000 |
 | `IIQ_TICKET_FILTER_MAX_PAGES` | `5` | Pages `ticket_search` scans when filtering by status, 1 to 50; results past the cap are flagged as truncated |
-| `IIQ_SITE_ID` | unset | Sent as the `SiteId` header, for instances that host more than one site; a valid header value |
-| `IIQ_PRODUCT_ID_TICKETS` | unset | Sent as the `ProductId` header on ticket requests; a valid header value |
+| `IIQ_SITE_ID` | unset | Sent as the `SiteId` header, for instances that host more than one site; when set, a non-blank, valid header value |
+| `IIQ_PRODUCT_ID_TICKETS` | unset | Sent as the `ProductId` header on ticket requests; when set, a non-blank, valid header value |
 | `DEBUG_API` | off | Any value except empty, `0` or `false` logs each request's method and redacted path to stderr |
 
 ## Configuration

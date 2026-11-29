@@ -30,6 +30,16 @@ export function textResult(body: string): ToolResult {
   return { content: [{ type: 'text', text: body }] };
 }
 
+/**
+ * A 404 answer. It means "no such record" only when the call named a record (an `...Id`/`...Ids` argument); on a
+ * collection request it means the endpoint is unavailable, which is a failed call (Codex review).
+ */
+export function notFoundResult(body: string, args: unknown): ToolResult {
+  const namesRecord = typeof args === 'object' && args !== null
+    && Object.entries(args).some(([key, value]) => /Ids?$/.test(key) && value !== undefined && value !== '');
+  return namesRecord ? textResult(body) : errorResult(body);
+}
+
 /** One text block as a failed MCP call (`isError: true`); the text is shown to the client unchanged. */
 export function errorResult(body: string): ToolResult {
   return { content: [{ type: 'text', text: body }], isError: true };

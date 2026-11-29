@@ -130,9 +130,16 @@ describe('loadSettings', () => {
     );
   });
 
-  it('treats empty optional settings as unset', () => {
-    expect(loadSettings({}, { ...base, IIQ_API_TIMEOUT: '', IIQ_TICKET_FILTER_MAX_PAGES: '', IIQ_SITE_ID: '' }))
+  it('treats empty numeric settings as unset', () => {
+    expect(loadSettings({}, { ...base, IIQ_API_TIMEOUT: '', IIQ_TICKET_FILTER_MAX_PAGES: '' }))
       .toMatchObject({ timeoutMs: 30000, ticketFilterMaxPages: 5, siteId: undefined });
+  });
+
+  // Plan settings table: a header setting that is set must be non-blank, or the selector is silently dropped.
+  it.each(['IIQ_SITE_ID', 'IIQ_PRODUCT_ID_TICKETS'])('rejects %s set but blank', (name) => {
+    for (const value of ['', '   ']) {
+      expect(failure({ ...base, [name]: value })).toBe(`${name} is set but blank: give it a value or remove it`);
+    }
   });
 
   it('never puts the key or URL into a message', () => {

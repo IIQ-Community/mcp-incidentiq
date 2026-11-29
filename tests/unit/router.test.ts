@@ -365,7 +365,11 @@ describe('isError', () => {
     return Object.fromEntries(required.map((key) => [key, valueFor(props[key] ?? {})]));
   };
 
-  it.each([500, 404, 401])('matches the failure text for every tool when IIQ answers %s', async (status) => {
+  // Lookups by tag or serial name one asset, and IIQ answers 404 for an asset with no spares (verified
+  // 2026-11-07): a 404 there is a "none" answer, not a failed call.
+  const NONE_ON_404 = new Set(['asset_find_by_tag', 'asset_search_by_tag', 'asset_find_by_serial', 'asset_search_by_serial', 'asset_get_spares']);
+
+  it.each([500, 404, 401])('flags every failed IIQ answer for every tool when IIQ answers %s', async (status) => {
     let requests = 0;
     server.use(http.all(`${BASE}/*`, () => { requests++; return HttpResponse.json({ Message: 'nope' }, { status }); }));
     const wrong: string[] = [];
@@ -379,9 +383,16 @@ describe('isError', () => {
       // user_get_current needs a key whose token carries a user ID; the test key has none, so it answers
       // without a request (covered by its own tests).
       if (requests === before && tool.name !== 'user_get_current') noRequest.push(tool.name);
-      const failed = FAILURE_TEXT.test(text);
-      if (failed) failures++;
-      if ((result.isError === true) !== failed) wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
+      // Codex review: the flag is asserted directly, not derived from the text. Every failed IIQ answer is a
+      // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
+      const args = argsFor(tool);
+      const namesRecord = Object.keys(args).some((key) => /Ids?$/.test(key)) || NONE_ON_404.has(tool.name);
+      const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
+      if (result.isError === true) failures++;
+      if (mustFail ? result.isError !== true : result.isError === true && !FAILURE_TEXT.test(text)) {
+        wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
+      }
+      if (result.isError !== true && FAILURE_TEXT.test(text)) wrong.push(`${tool.name} (unflagged): ${text.slice(0, 60)}`);
     }
     expect(wrong).toEqual([]);
     expect(noRequest).toEqual([]);

@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { formatListPage, iiqListAll, matchesText, withTruncationNote } from '../api/paging.js';
 import { day } from './purchaseorders.js';
@@ -563,12 +563,7 @@ ID: ${part.PartId}`,
       if (name.includes('chromebook') || name.includes('ipad')) {
         return errorResult('Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.');
       }
-      return {
-        content: [{
-          type: 'text',
-          text: 'Part or resource not found.',
-        }],
-      };
+      return notFoundResult('Part or resource not found.', args);
     }
     
     return errorResult(`Error: ${error.message}`);
