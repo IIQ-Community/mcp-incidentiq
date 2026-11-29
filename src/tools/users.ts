@@ -111,11 +111,11 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Building/school ID',
+          description: 'Building/school location GUID',
         },
         viewId: {
           type: 'string',
-          description: 'Use a saved view for filtering',
+          description: 'Saved view GUID to filter by',
         },
         includeDeleted: {
           type: 'boolean',
@@ -147,7 +147,7 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by school building',
+          description: 'Filter by school building (location GUID)',
         },
         pageSize: {
           type: 'number',
@@ -174,7 +174,7 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by building',
+          description: 'Filter by building (location GUID)',
         },
         pageSize: {
           type: 'number',
@@ -277,7 +277,7 @@ export const userTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Filter by building (optional)',
+          description: 'Filter by building location GUID (optional)',
         },
       },
       required: [],

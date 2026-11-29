@@ -221,7 +221,7 @@ export const locationTools: ToolDefinition[] = [
         },
         buildingId: {
           type: 'string',
-          description: 'Limit to specific building',
+          description: 'Limit to one building (location GUID)',
         },
       },
       required: ['roomType'],
@@ -236,7 +236,7 @@ export const locationTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Location ID',
+          description: 'Location GUID',
         },
         assetType: {
           type: 'string',

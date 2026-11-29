@@ -1188,6 +1188,20 @@ ID: 0f8fad5b-d9cb-469f-a165-70867728950e",
 }
 `;
 
+exports[`golden tool output > ticket_get {"ticketId":"not-a-guid"} 1`] = `
+{
+  "requests": [],
+  "text": "Error: Invalid arguments for ticket_get: ticketId must be a GUID",
+}
+`;
+
+exports[`golden tool output > ticket_get {} 1`] = `
+{
+  "requests": [],
+  "text": "Error: Invalid arguments for ticket_get: ticketId is required",
+}
+`;
+
 exports[`golden tool output > ticket_get_assets {"ticketId":"0f8fad5b-d9cb-469f-a165-70867728950e"} 1`] = `
 {
   "requests": [
@@ -1271,6 +1285,13 @@ exports[`golden tool output > ticket_mark_duplicate {"ticketId":"0f8fad5b-d9cb-4
 }
 `;
 
+exports[`golden tool output > ticket_search {"pageSize":101} 1`] = `
+{
+  "requests": [],
+  "text": "Error: Invalid arguments for ticket_search: pageSize must be between 1 and 100",
+}
+`;
+
 exports[`golden tool output > ticket_search {} 1`] = `
 {
   "requests": [
@@ -1305,6 +1326,13 @@ exports[`golden tool output > ticket_set_sensitivity {"ticketId":"0f8fad5b-d9cb-
 }
 `;
 
+exports[`golden tool output > ticket_set_urgency {"ticketId":"0f8fad5b-d9cb-469f-a165-70867728950e","isUrgent":"false"} 1`] = `
+{
+  "requests": [],
+  "text": "Error: Invalid arguments for ticket_set_urgency: isUrgent must be boolean",
+}
+`;
+
 exports[`golden tool output > ticket_set_urgency {"ticketId":"0f8fad5b-d9cb-469f-a165-70867728950e","isUrgent":false} 1`] = `
 {
   "requests": [
@@ -1320,6 +1348,13 @@ exports[`golden tool output > ticket_set_urgency {"ticketId":"0f8fad5b-d9cb-469f
     "POST /api/v1.0/tickets/0f8fad5b-d9cb-469f-a165-70867728950e/mark-urgent",
   ],
   "text": "Successfully marked ticket as urgent.",
+}
+`;
+
+exports[`golden tool output > ticket_unassign {"ticketId":"0f8fad5b-d9cb-469f-a165-70867728950e","unassignFrom":"nobody"} 1`] = `
+{
+  "requests": [],
+  "text": "Error: Invalid arguments for ticket_unassign: unassignFrom must be one of user, team, sla",
 }
 `;
 

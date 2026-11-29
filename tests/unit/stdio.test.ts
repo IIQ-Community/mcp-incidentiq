@@ -94,15 +94,21 @@ describe('stdio protocol', () => {
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ticket_get_statuses', arguments: {} } },
-    ], 3);
+      // Spec A (C2): an invalid write call is refused by the built server before any request.
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'ticket_set_urgency', arguments: { ticketId: GUID, isUrgent: 'false' } } },
+    ], 4);
     const lines = result.stdout.split('\n').filter(Boolean);
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(4);
+    // Replies can arrive out of order: the refused call needs no request, so match them by id.
+    const byId = new Map(lines.map((line) => JSON.parse(line)).map((reply) => [reply.id, reply]));
+    expect(byId.get(2).result.tools.length).toBe(109);
+    const refused = byId.get(4).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toBe('Error: Invalid arguments for ticket_set_urgency: isUrgent must be boolean');
     for (const line of lines) expect(JSON.parse(line)).toMatchObject({ jsonrpc: '2.0' });
-    expect(JSON.parse(lines[1]).result.tools.length).toBe(109);
     expect(requests).toBe(1);
     expect(result.stderr).toContain('[IIQ API] GET /tickets/statuses');
     expect(result.stderr).not.toContain(KEY);
   });
 });
 
-export { GUID };

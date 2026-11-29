@@ -205,9 +205,19 @@ const WRITE_SUCCESS_CASES: [string, Record<string, unknown>][] = [
   ['notification_mark_read', { notification_id: GUID }],
 ];
 
+// Spec A (C2, D11): invalid arguments stop at the router; each must record zero requests.
+const INVALID_CASES: [string, Record<string, unknown>][] = [
+  ['ticket_set_urgency', { ticketId: GUID, isUrgent: 'false' }],
+  ['ticket_get', {}],
+  ['ticket_get', { ticketId: 'not-a-guid' }],
+  ['ticket_unassign', { ticketId: GUID, unassignFrom: 'nobody' }],
+  ['ticket_search', { pageSize: 101 }],
+];
+
 const cases: [string, Record<string, unknown>][] = [
   ...router.listTools().map((tool): [string, Record<string, unknown>] => [tool.name, argsFor(tool.name)]),
   ...EXTRA_CASES,
+  ...INVALID_CASES,
 ];
 
 const requests: string[] = [];
@@ -235,6 +245,10 @@ describe('golden tool output', () => {
 
   it.each(cases)('%s %j', async (name, args) => {
     const { isError, ...result } = await record(name, args);
+    if (INVALID_CASES.some(([n, a]) => n === name && a === args)) {
+      expect(result.text).toMatch(new RegExp(`^Error: Invalid arguments for ${name}: `));
+      expect(result.requests).toEqual([]);
+    }
     expectNoRawJson(name, result.text);
     expectErrorFlag(name, result.text, isError);
     expect(result).toMatchSnapshot();

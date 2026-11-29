@@ -13,6 +13,7 @@ import { viewTools, handleViewTool } from './tools/views.js';
 import { notificationTools, handleNotificationTool } from './tools/notifications.js';
 import { analyticsTools, handleAnalyticsTool } from './tools/analytics.js';
 import { errorResult, type ToolDefinition, type ToolHandler, type ToolResult } from './tools/result.js';
+import { constrainSchema, validateArgs } from './tools/validate.js';
 
 export type { ToolDefinition, ToolResult } from './tools/result.js';
 
@@ -79,9 +80,13 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     }
   }
 
+  // Advertised schemas carry the GUID patterns and paging bounds that callTool enforces (Spec A, C2).
+  const tools = [testConnectionTool, ...routes.flatMap((route) => route.tools)].map(constrainSchema);
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
   return {
     listTools(): ToolDefinition[] {
-      return [testConnectionTool, ...routes.flatMap((route) => route.tools)];
+      return tools;
     },
 
     /** Returns the route prefix that would handle `name`, or undefined when no route claims it. */
@@ -91,10 +96,19 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     },
 
     async callTool(name: string, args: any): Promise<ToolResult> {
+      // A routed name with no advertised schema (e.g. a removed tool) skips validation and reaches its
+      // module, which answers "Unknown ... tool" without a request.
+      const tool = byName.get(name);
+      let checked = args;
+      if (tool) {
+        const result = validateArgs(tool, args);
+        if (!result.ok) return errorResult(result.message);
+        checked = result.args;
+      }
       if (name === testConnectionTool.name) return testConnection();
       const route = routes.find((r) => name.startsWith(r.prefix));
       if (!route) throw new Error(`Unknown tool: ${name}`);
-      return (await route.handle(name, args)) as ToolResult;
+      return (await route.handle(name, checked)) as ToolResult;
     },
   };
 }

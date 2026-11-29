@@ -142,7 +142,7 @@ export const assetTools: ToolDefinition[] = [
         },
         viewId: {
           type: 'string',
-          description: 'Use a saved view for filtering (Professional tier)',
+          description: 'Saved view GUID to filter by (Professional tier)',
         },
         assetType: {
           type: 'string',
@@ -154,15 +154,15 @@ export const assetTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by building/location ID',
+          description: 'Filter by building/location GUID',
         },
         roomId: {
           type: 'string',
-          description: 'Filter by room ID (LocationRoomId), sent as the `room` facet',
+          description: 'Filter by room GUID (LocationRoomId), sent as the `room` facet',
         },
         assignedUserId: {
           type: 'string',
-          description: 'Filter by the assigned user\'s ID (OwnerId, student or staff), sent as the `user` facet',
+          description: 'Filter by the assigned user\'s GUID (OwnerId, student or staff), sent as the `user` facet',
         },
         includeDeleted: {
           type: 'boolean',
@@ -290,7 +290,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         userId: {
           type: 'string',
-          description: 'User ID',
+          description: 'User GUID',
         },
         includeAll: {
           type: 'boolean',
@@ -318,7 +318,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         roomId: {
           type: 'string',
-          description: 'Room/classroom ID',
+          description: 'Room/classroom GUID',
         },
         pageSize: {
           type: 'number',
@@ -340,7 +340,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Location/building ID',
+          description: 'Location/building GUID',
         },
         unitNumber: {
           type: 'string',
@@ -388,7 +388,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         assetId: {
           type: 'string',
-          description: 'Asset ID to get history for',
+          description: 'Asset GUID to get history for',
         },
         pageSize: {
           type: 'number',

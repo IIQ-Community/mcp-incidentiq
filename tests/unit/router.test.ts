@@ -3,6 +3,34 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../mocks/server';
 import { createToolRouter } from '../../src/router';
 import type { IncidentIQClient } from '../../src/api/client';
+import { withClient } from '../helpers/client';
+import { handleAnalyticsTool } from '../../src/tools/analytics';
+import { handleAssetTool } from '../../src/tools/assets';
+import { handleCustomFieldTool } from '../../src/tools/customfields';
+import { handleIssuesTool } from '../../src/tools/issues';
+import { handleLocationTool } from '../../src/tools/locations';
+import { handleNotificationTool } from '../../src/tools/notifications';
+import { handlePartsTool } from '../../src/tools/parts';
+import { handlePurchaseOrderTool } from '../../src/tools/purchaseorders';
+import { handleSlaTool } from '../../src/tools/slas';
+import { handleTeamTool } from '../../src/tools/teams';
+import { handleTicketTool } from '../../src/tools/tickets';
+import { handleUserTool } from '../../src/tools/users';
+
+/**
+ * Calls a module handler directly, bypassing the router's argument validation (Spec A), so these tests keep
+ * proving the second layer: pathSegment() and the handlers' own ID checks.
+ */
+const MODULES = {
+  analytics_: handleAnalyticsTool, asset_: handleAssetTool, customfield_: handleCustomFieldTool,
+  issues_: handleIssuesTool, location_: handleLocationTool, notification_: handleNotificationTool,
+  parts_: handlePartsTool, purchaseorder_: handlePurchaseOrderTool, sla_: handleSlaTool, team_: handleTeamTool,
+  ticket_: handleTicketTool, user_: handleUserTool,
+};
+function moduleCall(name: string, args: Record<string, unknown>) {
+  const [, handler] = Object.entries(MODULES).find(([prefix]) => name.startsWith(prefix))!;
+  return withClient(handler)(name, args);
+}
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 
@@ -130,7 +158,7 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
     }));
-    const text = (await router.callTool('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
+    const text = (await moduleCall('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be a report GUID/);
   });
@@ -158,7 +186,7 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return new HttpResponse(null, { status: 404 });
     }));
-    await router.callTool(name, args);
+    await moduleCall(name, args);
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.filter((p) => p.endsWith('/users/me'))).toEqual([]);
     expect(paths.some((p) => p.includes('..%2Fusers%2Fme'))).toBe(true);
@@ -183,7 +211,7 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [{ Name: 'leaked' }] });
     }));
-    const text = (await router.callTool(name, args)).content[0]?.text ?? '';
+    const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be an ID/);
     expect(text).not.toContain('leaked');
@@ -208,10 +236,49 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
     }));
-    const text = (await router.callTool(name, args)).content[0]?.text ?? '';
+    const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/^Error: .*path segment/);
   });
+
+  // Spec A (C2): through the router the same values stop at argument validation, before any handler runs.
+  it.each([
+    ['analytics_get_report', { reportId: '../users/me' }, 'reportId must be a GUID'],
+    ['asset_get_history', { assetId: '../users/me' }, 'assetId must be a GUID'],
+    ['customfield_get_ticket_values', { ticketId: '../users/me' }, 'ticketId must be a GUID'],
+    ['parts_get_details', { partId: '..' }, 'partId must be a GUID'],
+    ['user_get_details', { userId: '..' }, 'userId must be a GUID'],
+    ['ticket_get', { ticketId: '..' }, 'ticketId must be a GUID'],
+    ['ticket_mark_duplicate', { ticketId: TICKET, originalTicketId: '..' }, 'originalTicketId must be a GUID'],
+    ['ticket_unassign', { ticketId: TICKET, unassignFrom: '..' }, 'unassignFrom must be one of '],
+    ['sla_get_ticket_status', { ticket_id: '..' }, 'ticket_id must be a GUID'],
+    ['notification_mark_read', { notification_id: '..' }, 'notification_id must be a GUID'],
+  ])('router rejects %s %j before any request', async (name, args, issue) => {
+    const paths: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
+    }));
+    const result = await router.callTool(name, args);
+    expect(result.content[0].text).toMatch(new RegExp(`^Error: Invalid arguments for ${name}: .*${issue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    expect(result.isError).toBe(true);
+    expect(paths).toEqual([]);
+  });
+
+  // Non-GUID path values (asset tags) still pass validation; pathSegment() stops the dot-only ones.
+  it.each([['asset_find_by_tag', { assetTag: '..' }], ['asset_search_by_tag', { tagPattern: '.' }]])(
+    'router still refuses a dot-only %s value without a request',
+    async (name, args) => {
+      const paths: string[] = [];
+      server.use(http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Items: [] });
+      }));
+      const result = await router.callTool(name, args);
+      expect(result.isError).toBe(true);
+      expect(paths).toEqual([]);
+    },
+  );
 
   it.each([
     ['notification_query', 'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}'],
