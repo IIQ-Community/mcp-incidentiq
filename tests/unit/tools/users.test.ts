@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { handleUserTool, userTools } from '../../../src/tools/users';
 import { server } from '../../mocks/server';
 import { testClient } from '../../helpers/client';
@@ -71,7 +71,7 @@ describe('User Tools', () => {
 
     describe('user_get_details', () => {
       const USER_ID = '0b3c9a2e-1f4d-4a6b-9c8e-7d5f3a1b2c4d';
-      const answer = (body: unknown) =>
+      const answer = (body: JsonBodyType) =>
         server.use(http.get(`https://test.incidentiq.com/api/v1.0/users/${USER_ID}`, () => HttpResponse.json(body)));
 
       it('renders the user in a GET /users/{id} Item', async () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { formatListPage, iiqListAll, iiqServerTotal, iiqPage, iiqPagingParams, withTruncationNote, TRUNCATION_NOTE, type IIQRequester } from '../../../src/api/paging';
+import type { ToolResult } from '../../../src/tools/result';
 
 /** In-memory IIQ GET list: pages via $p/$s; `withTotal: false` omits Paging.TotalRows. */
 function fakeList(rowCount: number, { withTotal = true } = {}) {
@@ -63,7 +64,7 @@ describe('truncation disclosure', () => {
   });
 
   it('withTruncationNote appends the note only when truncated', () => {
-    const make = () => ({ content: [{ type: 'text', text: 'Found 2 parts' }] });
+    const make = (): ToolResult => ({ content: [{ type: 'text', text: 'Found 2 parts' }] });
     expect(withTruncationNote(true, make()).content[0].text).toBe(`Found 2 parts${TRUNCATION_NOTE}`);
     expect(withTruncationNote(false, make()).content[0].text).toBe('Found 2 parts');
   });

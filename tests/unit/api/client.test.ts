@@ -3,6 +3,7 @@ import { IncidentIQClient } from '../../../src/api/client';
 import { ConfigError } from '../../../src/config';
 import { server } from '../../mocks/server';
 import { http, HttpResponse } from 'msw';
+import type { FixtureAsset } from '../../fixtures/api-responses';
 
 // Enable API mocking before tests
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
@@ -199,7 +200,7 @@ describe('IncidentIQClient', () => {
 
         expect(asset).toBeDefined();
         expect(asset?.AssetId).toBe('asset-1');
-        expect(asset?.ModelName).toBe('HP Chromebook 11 G9');
+        expect((asset as FixtureAsset | null)?.ModelName).toBe('HP Chromebook 11 G9');
       });
 
       it('should return null for non-existent asset tag', async () => {
