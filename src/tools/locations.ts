@@ -12,7 +12,7 @@ import { recordPath } from './metadata.js';
 import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_TYPES, resolveIds } from '../api/lookups.js';
-import { formatListPage, iiqListAll, iiqServerTotal, matchesText, withTruncationNote } from '../api/paging.js';
+import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize, withTruncationNote } from '../api/paging.js';
 import { IIQAsset, IIQFilter, IIQLocation, PaginatedResponse } from '../types/common.js';
 import { renderAssetRow } from './assets.js';
 
@@ -531,7 +531,8 @@ ${roomList}`,
           const [assetTypeId] = await resolveIds(client, ASSET_TYPES, [args.assetType]);
           filters.push({ Facet: 'AssetType', Id: assetTypeId });
         }
-        const paging = { PageIndex: args.pageIndex || 0, PageSize: args.pageSize || 25 };
+        // Normalised like every other paged request, so a fractional value is sent, counted and shown as one page.
+        const paging = { PageIndex: normalizePageIndex(args.pageIndex), PageSize: normalizePageSize(args.pageSize || 25) };
         const readPage = (pageIndex: number) => client.request<PaginatedResponse<IIQAsset>>({
           method: 'POST',
           url: '/assets',

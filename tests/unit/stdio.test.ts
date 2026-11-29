@@ -54,6 +54,7 @@ describe('startup with a bad setting', () => {
     ['missing base URL', { IIQ_API_KEY: KEY }],
     ['non-https base URL', { ...GOOD, IIQ_API_BASE_URL: `http://${HOST}/api/v1.0` }],
     ['wrong base path', { ...GOOD, IIQ_API_BASE_URL: `https://${HOST}/services` }],
+    ['base URL without "//"', { ...GOOD, IIQ_API_BASE_URL: `https:${HOST}/api/v1.0` }],
     ['missing key', { IIQ_API_BASE_URL: GOOD.IIQ_API_BASE_URL }],
     ['key with a newline', { ...GOOD, IIQ_API_KEY: `${KEY}\nX: 1` }],
     ['site ID with a newline', { ...GOOD, IIQ_SITE_ID: 'site\r\n1' }],

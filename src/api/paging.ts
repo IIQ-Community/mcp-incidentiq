@@ -161,7 +161,8 @@ export async function iiqServerTotal(
   readPage: (pageIndex: number) => Promise<PagedResponse>
 ): Promise<number> {
   const total = iiqTotalRows(response);
-  if (total > 0 || (response?.Items?.length ?? 0) > 0 || !(pageIndex > 0)) return total;
+  // Normalised like the request's $p, so a fractional first-page index is not re-read as page 0 (Codex review).
+  if (total > 0 || (response?.Items?.length ?? 0) > 0 || normalizePageIndex(pageIndex) === 0) return total;
   return iiqTotalRows(await readPage(0));
 }
 

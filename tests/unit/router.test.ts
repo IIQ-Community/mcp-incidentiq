@@ -486,6 +486,34 @@ describe('isError', () => {
     expect(result.isError).toBe(true);
   });
 
+  // Codex review: a fractional first-page index is page 0, so an empty answer needs no second request.
+  it.each([
+    ['asset_search_by_tag', 'tagPattern', 'assettag/search'],
+    ['asset_search_by_serial', 'serialPattern', 'serial/search'],
+  ])('%s reads a fractional first page once and answers it cleanly', async (toolName, arg, path) => {
+    const pages: string[] = [];
+    let calls = 0;
+    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+      pages.push(new URL(request.url).searchParams.get('$p') ?? '');
+      return calls++ === 0 ? HttpResponse.json({ Items: [] }) : HttpResponse.json({ Message: 'nope' }, { status: 404 });
+    }));
+    const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 0.5 });
+    expect(pages).toEqual(['0']);
+    expect(result.isError).toBeUndefined();
+  });
+
+  // Codex review: location_get_assets sends its paging in the POST body, rounded like every other request.
+  it('location_get_assets sends whole-number paging and reads an empty first page once', async () => {
+    const bodies: unknown[] = [];
+    server.use(http.post(`${BASE}/assets`, async ({ request }) => {
+      bodies.push(((await request.json()) as { Paging?: unknown }).Paging);
+      return HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool('location_get_assets', { locationId: GUID, pageIndex: 0.5, pageSize: 2.8 });
+    expect(bodies).toEqual([{ PageIndex: 0, PageSize: 2 }]);
+    expect(result).toEqual({ content: [{ type: 'text', text: 'No assets found at this location.' }] });
+  });
+
   it('keeps a 404 on a one-record request a clean "not found" answer', async () => {
     server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })));
     const result = await router.callTool('customfield_get_details', { fieldId: GUID });

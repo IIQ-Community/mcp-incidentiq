@@ -97,6 +97,10 @@ describe('loadSettings', () => {
     'https://district.incidentiq.com/api/v1.0\n',
     'https://district.incident\tiq.com/api/v1.0',
     'https://district.incidentiq.com\\api/v1.0',
+    // Codex review: new URL() repairs a missing "//", but axios rejects the raw string (ERR_INVALID_URL).
+    'https:district.incidentiq.com/api/v1.0',
+    'https:/district.incidentiq.com/api/v1.0',
+    'http:127.0.0.1:4010/api/v1.0',
   ])('rejects base URL %j without echoing it', (url) => {
     const message = failure({ ...base, IIQ_API_BASE_URL: url });
     expect(message).toBe('IIQ_API_BASE_URL must use https and end in /api/v1.0');

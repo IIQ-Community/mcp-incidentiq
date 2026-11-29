@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatListPage, iiqListAll, iiqPage, iiqPagingParams, withTruncationNote, TRUNCATION_NOTE, type IIQRequester } from '../../../src/api/paging';
+import { formatListPage, iiqListAll, iiqServerTotal, iiqPage, iiqPagingParams, withTruncationNote, TRUNCATION_NOTE, type IIQRequester } from '../../../src/api/paging';
 
 /** In-memory IIQ GET list: pages via $p/$s; `withTotal: false` omits Paging.TotalRows. */
 function fakeList(rowCount: number, { withTotal = true } = {}) {
@@ -145,5 +145,22 @@ describe('iiqPagingParams', () => {
   it('matches formatListPage\'s page label for the same raw input', () => {
     const text = formatListPage({ rows: [1, 2], total: 30, pageIndex: 1.9, pageSize: 2.8, noun: 'rows', emptyText: '', render: String }).content[0].text;
     expect(text).toContain(`Page ${iiqPagingParams(1.9, 2.8).$p + 1} of 15`);
+  });
+});
+
+describe('iiqServerTotal', () => {
+  // Codex review: the request rounds the index down, so the first-page check must too.
+  it.each([0, 0.5, -1])('trusts an empty first page (pageIndex %s) without re-reading it', async (pageIndex) => {
+    const reads: number[] = [];
+    const total = await iiqServerTotal({ Items: [] }, pageIndex, async (index) => { reads.push(index); return { Items: [] }; });
+    expect(total).toBe(0);
+    expect(reads).toEqual([]);
+  });
+
+  it('re-reads page 0 for an empty later page', async () => {
+    const reads: number[] = [];
+    const total = await iiqServerTotal({ Items: [] }, 2.5, async (index) => { reads.push(index); return { Items: [], Paging: { TotalRows: 7 } }; });
+    expect(total).toBe(7);
+    expect(reads).toEqual([0]);
   });
 });

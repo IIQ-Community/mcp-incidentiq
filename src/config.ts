@@ -47,9 +47,11 @@ const WHOLE_NUMBER = /^\d+$/;
  * string, so a value like "https://x/api/v1.0 " would be checked as one URL and requested as another.
  */
 const URL_UNSAFE = /[\s\x00-\x1F\x7F\\]/;
+/** new URL() also repairs "https:host" and "https:/host", which axios rejects (ERR_INVALID_URL) (Codex review). */
+const URL_AUTHORITY = /^https?:\/\/[^/]/i;
 
 function isApiUrl(value: string): boolean {
-  if (URL_UNSAFE.test(value)) return false;
+  if (URL_UNSAFE.test(value) || !URL_AUTHORITY.test(value)) return false;
   let url: URL;
   try {
     url = new URL(value);
