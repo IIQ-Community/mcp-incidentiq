@@ -4,6 +4,9 @@
 # and Pages via gh/gh api, then reads each setting back to verify. Safe to re-run.
 #
 #   Usage: bash scripts/setup-github-governance.sh   (requires gh auth with repo admin)
+# The read-backs use `test && ok "..." || fail "..."`. ok() always returns 0, so fail() runs only
+# when the test fails; SC2015 warns about the general pattern, not this use of it.
+# shellcheck disable=SC2015
 set -euo pipefail
 
 REPO="IIQ-Community/mcp-incidentiq"
@@ -24,6 +27,11 @@ BYPASS='[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]'
 # SOLO_MODE=false once a second maintainer exists to require 1 approval + Code Owner review; flip and
 # re-run this idempotent script to ratchet the policy up.
 SOLO_MODE="${SOLO_MODE:-true}"
+# SHA_PINNING requires every action (and every action those actions call) to be pinned to a full commit
+# SHA. All workflows are pinned (zizmor enforces it in CI). SHA_PINNING=false is the rollback switch if a
+# third-party action ever ships a nested tag ref; the read-back below then FAILS on purpose, so a rollback
+# is never mistaken for the intended state.
+SHA_PINNING="${SHA_PINNING:-true}"
 if [ "$SOLO_MODE" = "true" ]; then REVIEW_COUNT=0; CODEOWNER_REVIEW=false; else REVIEW_COUNT=1; CODEOWNER_REVIEW=true; fi
 echo "SOLO_MODE=$SOLO_MODE -> required approvals=$REVIEW_COUNT, code-owner review=$CODEOWNER_REVIEW"
 
@@ -50,12 +58,14 @@ MAIN_BODY=$(jq -n --argjson bypass "$BYPASS" --argjson rc "$REVIEW_COUNT" --argj
         required_approving_review_count: $rc,
         require_code_owner_review: $cor,
         dismiss_stale_reviews_on_push: true,
+        allowed_merge_methods: ["merge"],
         require_last_push_approval: false,
         required_review_thread_resolution: true } },
     { type: "required_status_checks", parameters: {
         strict_required_status_checks_policy: true,
         required_status_checks: [
-          { context: "ci" } ] } },
+          { context: "ci" }, { context: "node22" } ] } },
+    { type: "required_signatures" },
     { type: "non_fast_forward" },
     { type: "deletion" }
   ] }')
@@ -103,11 +113,39 @@ gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
   && ok "workflow token read-only"
 # Harden Actions: allow only github-owned + verified-creator actions, plus codecov/* (ci.yml)
 # and dependabot/* (the Dependabot auto-merge workflow).
-gh api -X PUT "repos/$REPO/actions/permissions" -F enabled=true -f allowed_actions=selected >/dev/null
+gh api -X PUT "repos/$REPO/actions/permissions" -F enabled=true -f allowed_actions=selected \
+  -F sha_pinning_required="$SHA_PINNING" >/dev/null && ok "Actions enabled; sha_pinning_required=$SHA_PINNING"
 gh api -X PUT "repos/$REPO/actions/permissions/selected-actions" \
   -F github_owned_allowed=true -F verified_allowed=true \
   -f 'patterns_allowed[]=codecov/*' -f 'patterns_allowed[]=dependabot/*' >/dev/null \
   && ok "Actions restricted to github-owned + verified + codecov/* + dependabot/*"
+# Secret scanning for generic (non-provider) patterns and validity checks. Best-effort: GitHub may not
+# offer them on this plan, so a refusal is a NOTE, not a failure.
+for feature in secret_scanning_non_provider_patterns secret_scanning_validity_checks; do
+  if gh api -X PATCH "repos/$REPO" -f "security_and_analysis[$feature][status]=enabled" >/dev/null 2>&1; then
+    ok "$feature on"
+  else
+    echo "  NOTE: $feature could not be enabled via the API (plan or org setting); NON-FATAL."
+  fi
+done
+
+echo "== Release environment (main only) =="
+# release.yml runs in this environment. Its secrets (RELEASE_TOKEN, RELEASE_GPG_KEY) and variables
+# (RELEASE_GPG_FINGERPRINT, RELEASE_COMMITTER_EMAIL) are set by a maintainer, never by this script
+# (see CONTRIBUTING > Repository Governance). The branch policy keeps them away from every other ref.
+gh api -X PUT "repos/$REPO/environments/release" --input - >/dev/null <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+ENV_POLICIES=$(gh api "repos/$REPO/environments/release/deployment-branch-policies" \
+  --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | sort | join(",")')
+if [ "$ENV_POLICIES" != "branch:main" ]; then
+  for pid in $(gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[].id'); do
+    gh api -X DELETE "repos/$REPO/environments/release/deployment-branch-policies/$pid" >/dev/null
+  done
+  gh api -X POST "repos/$REPO/environments/release/deployment-branch-policies" \
+    -f name=main -f type=branch >/dev/null
+fi
+ok "environment 'release' limited to the main branch"
 
 echo "== Repo metadata =="
 gh api -X PATCH "repos/$REPO" -F has_discussions=true -F has_wiki=false -F has_projects=false >/dev/null \
@@ -153,9 +191,14 @@ RC_ACTUAL=$(gh api "repos/$REPO/rulesets/$MAIN_ID" --jq '.rules[] | select(.type
 # Confirm the single Node 'ci' job is THE required status check - the chicken-and-egg fix depends
 # on this retarget actually landing, so fail loud if it silently did not (e.g. stale old contexts).
 RSC_ACTUAL=$(gh api "repos/$REPO/rulesets/$MAIN_ID" --jq '[.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context] | sort | join(",")')
-[ "$RSC_ACTUAL" = "ci" ] \
-  && ok "required status check = 'ci' (single Node job)" \
-  || fail "required status checks mismatch (want 'ci', got '$RSC_ACTUAL')"
+[ "$RSC_ACTUAL" = "ci,node22" ] \
+  && ok "required status checks = 'ci' and 'node22'" \
+  || fail "required status checks mismatch (want 'ci,node22', got '$RSC_ACTUAL')"
+MAIN_RULESET=$(gh api "repos/$REPO/rulesets/$MAIN_ID")
+jq -e '[.rules[].type] | index("required_signatures")' <<<"$MAIN_RULESET" >/dev/null \
+  && ok "signed commits required on main" || fail "required_signatures rule MISSING"
+[ "$(jq -c '[.rules[] | select(.type=="pull_request") | .parameters.allowed_merge_methods][0]' <<<"$MAIN_RULESET")" = '["merge"]' ] \
+  && ok "ruleset allows merge commits only" || fail "ruleset allowed_merge_methods is not [\"merge\"]"
 # Security suite - FAIL-CLOSED: assert every promised setting reads back as enabled.
 gh api "repos/$REPO/vulnerability-alerts" 2>/dev/null >/dev/null \
   && ok "Dependabot alerts enabled" || fail "Dependabot alerts NOT enabled"
@@ -177,6 +220,17 @@ CQ2=$(gh api "repos/$REPO/code-scanning/default-setup" --jq '.state' 2>/dev/null
 SEL=$(gh api "repos/$REPO/actions/permissions/selected-actions" 2>/dev/null)
 [ "$(jq -r '.github_owned_allowed' <<<"$SEL")" = "true" ] && [ "$(jq -r '.verified_allowed' <<<"$SEL")" = "true" ] \
   && ok "Actions allowlist (github-owned + verified)" || fail "Actions allowlist not set"
+[ "$(jq -c '.patterns_allowed | sort' <<<"$SEL")" = '["codecov/*","dependabot/*"]' ] \
+  && ok "Actions patterns = codecov/*, dependabot/* only" \
+  || fail "Actions patterns mismatch (got $(jq -c '.patterns_allowed' <<<"$SEL"))"
+[ "$(gh api "repos/$REPO/actions/permissions" --jq '.sha_pinning_required')" = "true" ] \
+  && ok "SHA pinning required for actions" \
+  || fail "SHA pinning NOT required (SHA_PINNING=$SHA_PINNING; false is a rollback, not the target state)"
+ENV_RB=$(gh api "repos/$REPO/environments/release" 2>/dev/null || echo '{}')
+[ "$(jq -r '.deployment_branch_policy.custom_branch_policies // false' <<<"$ENV_RB")" = "true" ] \
+  && [ "$(gh api "repos/$REPO/environments/release/deployment-branch-policies" \
+        --jq '[.branch_policies[] | "\(.type // "branch"):\(.name)"] | sort | join(",")')" = "branch:main" ] \
+  && ok "release environment allows only main" || fail "release environment branch policy is not main-only"
 [ "$(gh api "repos/$REPO/pages" --jq '.build_type' 2>/dev/null)" = "workflow" ] \
   && ok "Pages build_type=workflow" || fail "Pages not workflow-sourced"
 

@@ -206,29 +206,36 @@ Release with generated notes, and commits the updated `CHANGELOG.md`, `CITATION.
 
 - **0.x line:** the project is pre-1.0, so a `BREAKING CHANGE` (or `!`) commit produces a **minor**
   bump (e.g. `0.2.0 → 0.3.0`), **not** `1.0.0`. The jump to 1.0 is a deliberate future decision.
-- **Node:** the project runs on Node.js (`engines.node >= 22`); CI and the release workflow both
-  run on Node 24 (current LTS) with npm.
+- **Node:** the server supports Node.js 22 and later (`engines.node >= 22`). The `ci` job runs on Node 24
+  (current LTS) and the `node22` job builds and tests on Node 22. The release job runs on Node 26, because
+  semantic-release 26 requires it; that is the release tooling's version, not the server's.
 - **Package publishing:** each release publishes `@iiq-community/mcp-incidentiq` to **GitHub Packages**
   (`npm.pkg.github.com`) via `@semantic-release/npm`, and attaches the `npm pack` tarball to the GitHub
   Release as a token-free install. npmjs.com is intentionally NOT used. See README → Install for the two
   consumer install paths (registry with a `read:packages` token, or the Release tarball).
+- **Signed and attested:** the `chore(release)` commit-back is signed with a release-only GPG key, so it is
+  Verified on `main` (which requires signed commits). Each Release also carries a CycloneDX SBOM
+  (`sbom.cdx.json`, production dependencies) and GitHub build-provenance and SBOM attestations for the
+  tarball. Check a download with
+  `gh attestation verify iiq-community-mcp-incidentiq-<version>.tgz --repo IIQ-Community/mcp-incidentiq`.
 
 ## Repository Governance
 
 `main` is protected by a GitHub ruleset. The contributor workflow is:
 
 - **Pull requests only** — no direct pushes to `main` (repository admins bypass for maintenance; everyone
-  else opens a PR). Releases also bypass: the release workflow authenticates with an admin fine-grained
-  PAT stored as the `RELEASE_TOKEN` repository secret (contents + issues + pull-requests write) so
-  semantic-release's `chore(release)` commit-back is allowed — the default `GITHUB_TOKEN` cannot bypass a
-  repo ruleset. Maintainers must create/rotate that secret.
+  else opens a PR). Releases also bypass: the release workflow authenticates with a maintainer's
+  fine-grained PAT, `RELEASE_TOKEN`, so semantic-release's `chore(release)` commit-back is allowed — the
+  default `GITHUB_TOKEN` cannot bypass a repo ruleset. See [Release signing key and token](#release-signing-key-and-token).
 - **Review policy is a `SOLO_MODE` ratchet** — while the project has a single maintainer, the governance
   script sets required approvals to **0** (a solo maintainer cannot approve their own PR, so requiring one
   would force an admin bypass on every self-authored PR). PRs and strict CI still gate every merge. When a
   second maintainer joins, set `SOLO_MODE=false` in [`scripts/setup-github-governance.sh`](scripts/setup-github-governance.sh)
   and re-run it to require **1 approval + Code Owner review** (stale approvals dismissed on new commits).
-- **All CI checks must pass** and the branch must be up to date — the `ci` workflow job is the required status
-  check (strict mode).
+- **All CI checks must pass** and the branch must be up to date — the `ci` and `node22` jobs are the required
+  status checks (strict mode). Never rename either job: the ruleset matches them by name.
+- **Signed commits required** — every commit on `main` must carry a verified signature. Sign yours with GPG or
+  SSH ([GitHub's guide](https://docs.github.com/authentication/managing-commit-signature-verification)).
 - **Conversation resolution required** before merging.
 - **Merge commits only** — squash and rebase merging are disabled; the head branch is auto-deleted on merge.
 - **Protected tags** — `v*` release tags can only be created/deleted by admins or CI.
@@ -236,14 +243,105 @@ Release with generated notes, and commits the updated `CHANGELOG.md`, `CITATION.
   passes via [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml);
   major bumps open individual PRs for manual review.
 
-**Security:** the repo runs Dependabot alerts + updates, secret scanning + push protection, CodeQL default
-code scanning, and private vulnerability reporting; the default workflow token is read-only.
+**Security:** the repo runs Dependabot alerts + updates, secret scanning + push protection (plus generic
+patterns and validity checks where GitHub offers them), CodeQL default code scanning, and private
+vulnerability reporting; the default workflow token is read-only.
+
+**Workflows:** every action is pinned to a full commit SHA with a version comment, and the repository requires
+it (`sha_pinning_required`), so an unpinned action fails to start. Dependabot bumps the SHA and the comment
+together. Only GitHub-owned and verified-creator actions plus `codecov/*` and `dependabot/*` may run. Checkouts
+keep no token in `.git/config`, and each workflow asks for its write scopes at job level.
+
+The `ci` job runs [zizmor](https://docs.zizmor.sh/) on every workflow and `dependabot.yml`. It installs zizmor
+from the hash-locked `.github/requirements/zizmor.txt`, runs it with `--no-config` so a config file in the
+branch cannot switch audits off, and refuses inline `zizmor: ignore` comments. Fix a finding; do not suppress
+it. **Residual risk:** the gate runs from the branch being checked, so a pull request can also delete the step.
+While `SOLO_MODE` needs no approvals, only the maintainer reading every `.github/` change stops that; a second
+maintainer with Code Owner review closes the gap. The docs build installs Zensical the same way, from
+`.github/requirements/docs.txt`. To bump either tool, edit its `.in` file and run the command at its top.
+
+**Order of changes:** the governance script enforces settings live, so run it **after** merging the workflow
+changes it depends on. For example, `sha_pinning_required` would stop any workflow on `main` that still used a
+tag ref. If a pinned action ever starts calling an unpinned one, `SHA_PINNING=false bash
+scripts/setup-github-governance.sh` turns the requirement off; the script then exits with a FAIL on purpose,
+because that is a rollback, not the target state.
 
 **Naming note:** GitHub usernames and email addresses are exempt from the project's neutral-naming rule, so
 district staff can be code owners and contribute under their own accounts.
 
 These settings are applied as config-as-code by
 [`scripts/setup-github-governance.sh`](scripts/setup-github-governance.sh) (idempotent; safe to re-run).
+
+### Release signing key and token
+
+The release job runs in the `release` environment, which the governance script limits to `main`, so no other
+branch's workflow can read its secrets. A maintainer with admin rights sets it up once, in PowerShell 7
+(`pwsh`) with Gpg4win and an authenticated `gh`. Only names are ever printed; never echo the values.
+
+1. **Create the environment** (the governance script later adds the `main`-only branch policy):
+
+   ```powershell
+   $Repo  = 'IIQ-Community/mcp-incidentiq'
+   gh api -X PUT "repos/$Repo/environments/release" | Out-Null
+   ```
+
+2. **Create a release-only signing key** for your GitHub noreply email (Settings → Emails shows it). It has no
+   passphrase, because CI cannot type one, and it signs nothing but releases, so a leak is revoked on its own:
+
+   ```powershell
+   $Email = '<id>+<username>@users.noreply.github.com'
+   gpg --batch --passphrase '' --quick-gen-key "mcp-incidentiq release <$Email>" ed25519 sign 2y
+   $Fpr = @(gpg --batch --with-colons --list-secret-keys "<$Email>" |
+       Where-Object { $_ -like 'fpr:*' } | ForEach-Object { ($_ -split ':')[9] })
+   if ($Fpr.Count -ne 1) { throw "Expected exactly one secret key for $Email, found $($Fpr.Count)" }
+   $Fpr = $Fpr[0]
+   ```
+
+3. **Upload the public key** to your GitHub account, so the release commits show as Verified:
+
+   ```powershell
+   gh auth refresh -h github.com -s admin:gpg_key
+   gpg --armor --export $Fpr | gh gpg-key add - --title 'mcp-incidentiq release'
+   ```
+
+4. **Store the key and its details in the environment:**
+
+   ```powershell
+   gpg --batch --armor --export-secret-keys $Fpr | gh secret set RELEASE_GPG_KEY --env release --repo $Repo
+   gh variable set RELEASE_GPG_FINGERPRINT --env release --repo $Repo --body $Fpr
+   gh variable set RELEASE_COMMITTER_EMAIL --env release --repo $Repo --body $Email
+   ```
+
+   Then delete your local copy of the secret key (`gpg --batch --yes --delete-secret-keys "$Fpr"`); to rotate,
+   make a new key and repeat steps 2–4, and remove the old public key from your account.
+
+5. **Create the release token:** a fine-grained personal access token at
+   <https://github.com/settings/personal-access-tokens/new> with resource owner `IIQ-Community`, **only this
+   repository**, permissions **Contents**, **Issues** and **Pull requests** read and write, and an expiry of
+   one year or less. Store it with `gh secret set RELEASE_TOKEN --env release --repo $Repo` (it prompts for the
+   value). Rotate it before it expires; an expired token fails the next release.
+
+6. **Check the names** (no values are shown):
+
+   ```powershell
+   gh api "repos/$Repo/environments/release/secrets"   --jq '.secrets[].name'
+   gh api "repos/$Repo/environments/release/variables" --jq '.variables[].name'
+   ```
+
+If any of these is missing, the release job stops before it publishes anything (`scripts/import-release-key.sh`
+checks the key, its fingerprint and its email, and signs a test commit first).
+
+### Recovering release attestations
+
+The attestation steps run after semantic-release has published. If they fail, the release and its tarball
+exist without attestations. Re-attest that release's own assets from `main`:
+
+```bash
+gh workflow run release.yml --ref main -f attest_tag=v1.2.3
+```
+
+That run downloads the tarball and SBOM from the release and attests them; it does not release again. Its
+provenance names the recovery run, not the original release run, as the builder.
 
 ## Testing
 
