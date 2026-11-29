@@ -457,6 +457,17 @@ describe('isError', () => {
     expect(result).toEqual({ content: [{ type: 'text', text: 'Custom field or resource not found.' }], isError: true });
   });
 
+  it.each([...NONE_ON_404])('flags a 404 reached through a redirect for %s', async (toolName) => {
+    server.use(http.all(`${BASE}/*`, ({ request }) =>
+      new URL(request.url).pathname.endsWith('/elsewhere')
+        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+        : new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })));
+    const tool = router.listTools().find((t) => t.name === toolName);
+    const required = (tool?.inputSchema.required as string[] | undefined) ?? [];
+    const result = await router.callTool(toolName, Object.fromEntries(required.map((key) => [key, 'TAG123'])));
+    expect(result.isError).toBe(true);
+  });
+
   it('keeps a 404 on a one-record request a clean "not found" answer', async () => {
     server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })));
     const result = await router.callTool('customfield_get_details', { fieldId: GUID });

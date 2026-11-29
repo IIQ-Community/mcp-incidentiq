@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, followedRedirect, textResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_STATUSES, ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import {
@@ -719,7 +719,7 @@ ${fundingList}
           });
         } catch (error: any) {
           // IIQ answers 404 when the asset has no spares (verified 2026-11-07).
-          if (error?.response?.status !== 404) throw error;
+          if (error?.response?.status !== 404 || followedRedirect(error)) throw error;
         }
         return assetListText(
           response,
@@ -733,15 +733,9 @@ ${fundingList}
     }
   } catch (error: any) {
     // Handle 404s specially for lookup endpoints
-    if (error.response?.status === 404) {
-      if (name.includes('find_by') || name.includes('search_by')) {
-        return {
-          content: [{
-            type: 'text',
-            text: `No asset found with the specified identifier.`,
-          }],
-        };
-      }
+    if (error.response?.status === 404 && (name.includes('find_by') || name.includes('search_by'))) {
+      const body = 'No asset found with the specified identifier.';
+      return followedRedirect(error) ? errorResult(body) : textResult(body);
     }
     
     return errorResult(`Error: ${error.message}`);

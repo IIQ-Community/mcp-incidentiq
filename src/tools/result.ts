@@ -36,11 +36,18 @@ export function textResult(body: string): ToolResult {
  * in the same ID) means the endpoint is unavailable, which is a failed call (Codex review).
  */
 export function notFoundResult(body: string, error: unknown, ownRecordPath: string | undefined): ToolResult {
-  const config = (error as { config?: { url?: unknown; redirected?: unknown } } | undefined)?.config;
+  const config = (error as { config?: { url?: unknown } } | undefined)?.config;
   const failed = typeof config?.url === 'string' ? config.url.split('?')[0].replace(/\/+$/, '').toLowerCase() : '';
-  // A redirected request's 404 came from another path, so it says nothing about the record (Codex review).
-  const clean = ownRecordPath !== undefined && config?.redirected !== true && failed === ownRecordPath.toLowerCase();
+  const clean = ownRecordPath !== undefined && !followedRedirect(error) && failed === ownRecordPath.toLowerCase();
   return clean ? textResult(body) : errorResult(body);
+}
+
+/**
+ * True when the failed request followed a redirect (marked by the client). Its 404 came from another path, so it
+ * says nothing about the record that was asked for (Codex review).
+ */
+export function followedRedirect(error: unknown): boolean {
+  return (error as { config?: { redirected?: unknown } } | undefined)?.config?.redirected === true;
 }
 
 /** One text block as a failed MCP call (`isError: true`); the text is shown to the client unchanged. */
