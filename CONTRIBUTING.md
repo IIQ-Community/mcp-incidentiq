@@ -15,7 +15,7 @@ Thank you for your interest in contributing to MCP IncidentIQ! This document pro
 
 ## Code of Conduct
 
-Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md) (the Contributor Covenant 2.1) to ensure a welcoming environment for all contributors.
+Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md) (the Contributor Covenant 2.0) to ensure a welcoming environment for all contributors.
 
 The IIQ Community exists to help K-12 school districts that use IncidentIQ. Educators, IT staff and developers from many districts share tools and knowledge here, so in this project we also expect contributors to:
 
