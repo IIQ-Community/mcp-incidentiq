@@ -9,7 +9,7 @@ import { displayDay, isPresent, lines, segments, shown } from '../api/format.js'
 import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import type { PaginatedResponse } from '../types/common.js';
-import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** Team as returned by GET /teams/all and /teams/{id} (live shape, probed 2026-11-27). */
 interface Team {
@@ -201,6 +201,6 @@ export async function handleTeamTool(name: string, args: any, client: IncidentIQ
   try {
     return await teamResult(name, args ?? {}, client);
   } catch (error: any) {
-    return textResult(`Error: ${error.message}`);
+    return errorResult(`Error: ${error.message}`);
   }
 }

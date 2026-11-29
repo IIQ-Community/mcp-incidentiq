@@ -8,7 +8,8 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { recordPath } from './metadata.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ROLES, resolveIds } from '../api/lookups.js';
 import {
@@ -32,6 +33,15 @@ function renderAgentRow(agent: IIQUser): string {
   return `• ${userName(agent)}
   Email: ${agent.Email || 'N/A'} | Phone: ${agent.Phone || 'N/A'}
   Location: ${agent.LocationName || 'N/A'}`;
+}
+
+/**
+ * The user in a GET /users/{id} answer: its `Item`, or a bare user payload. An envelope with no user record
+ * (`{}`, `{ Item: null }`) is no user, never rendered as "Name: undefined undefined" (Codex review).
+ */
+function userRecord(response: any): IIQUser | undefined {
+  const user = response?.Item ?? response;
+  return user && typeof user === 'object' && user.UserId ? user : undefined;
 }
 
 /** One user's detail block (GET /users/{id} Item), shared by user_get_details and user_get_current. */
@@ -102,8 +112,9 @@ export const userTools: ToolDefinition[] = [
         },
         userType: {
           type: 'string',
-          enum: ['Student', 'Staff', 'Parent', 'Agent'],
-          description: 'Filter by user type for FERPA compliance',
+          // No enum: the value is matched case-insensitively against the district's own roles (#96), and an
+          // unknown role lists the available ones.
+          description: "Filter by the district's role name, case-insensitive (e.g. Student, Staff, Parent, Agent)",
         },
         grade: {
           type: 'string',
@@ -111,11 +122,11 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Building/school ID',
+          description: 'Building/school location GUID',
         },
         viewId: {
           type: 'string',
-          description: 'Use a saved view for filtering',
+          description: 'Saved view GUID to filter by',
         },
         includeDeleted: {
           type: 'boolean',
@@ -147,7 +158,7 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by school building',
+          description: 'Filter by school building (location GUID)',
         },
         pageSize: {
           type: 'number',
@@ -174,7 +185,7 @@ export const userTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by building',
+          description: 'Filter by building (location GUID)',
         },
         pageSize: {
           type: 'number',
@@ -277,7 +288,7 @@ export const userTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Filter by building (optional)',
+          description: 'Filter by building location GUID (optional)',
         },
       },
       required: [],
@@ -574,7 +585,7 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           url: `/users/${pathSegment(args.userId)}`,
         });
         
-        const user = response?.Item || response;
+        const user = userRecord(response);
         
         if (!user) {
           return {
@@ -610,16 +621,9 @@ export async function handleUserTool(name: string, args: any, client: IncidentIQ
           url: `/users/${pathSegment(ownerId)}`,
         });
 
-        const user = response?.Item || response;
+        const user = userRecord(response);
 
-        if (!user) {
-          return {
-            content: [{
-              type: 'text',
-              text: 'Unable to retrieve current user information.',
-            }],
-          };
-        }
+        if (!user) return errorResult('Unable to retrieve current user information.');
 
         return {
           content: [{
@@ -743,39 +747,21 @@ ${userList}`,
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced user tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced user tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially for user lookups
     if (error.response?.status === 404) {
       if (name === 'user_get_current') {
-        return {
-          content: [{
-            type: 'text',
-            text: "The API key's user was not found in IncidentIQ.",
-          }],
-        };
+        const ownerId = client.keyOwnerId();
+        const ownRecord = ownerId ? `/users/${pathSegment(ownerId)}` : undefined;
+        return notFoundResult("The API key's user was not found in IncidentIQ.", error, ownRecord);
       }
       if (name.includes('get_details') || name.includes('by_location')) {
-        return {
-          content: [{
-            type: 'text',
-            text: 'User or resource not found.',
-          }],
-        };
+        return notFoundResult('User or resource not found.', error, recordPath(name, args));
       }
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

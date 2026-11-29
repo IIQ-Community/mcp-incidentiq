@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { IncidentIQClient } from '../../../src/api/client';
+import { ConfigError } from '../../../src/config';
 import { server } from '../../mocks/server';
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
@@ -118,11 +119,11 @@ describe('FilterByProduct: false guard', () => {
 });
 
 describe('/services path guard', () => {
-  it('refuses every request when IIQ_API_BASE_URL points at /services, naming /api/v1.0', async () => {
-    const client = new IncidentIQClient('https://test.incidentiq.com/services', 'test-api-key');
-    await expect(client.request({ method: 'POST', url: '/tickets/all/all/Open', data: {} })).rejects.toThrow(
-      /\/services.*\/api\/v1\.0/s,
-    );
+  // Since Spec A the settings module rejects any base URL whose path is not /api/v1.0, so a /services base
+  // never yields a client; the request guard below still covers absolute URLs and redirects.
+  it('refuses to build a client whose IIQ_API_BASE_URL points at /services, naming /api/v1.0', () => {
+    expect(() => new IncidentIQClient('https://test.incidentiq.com/services', 'test-api-key')).toThrow(ConfigError);
+    expect(() => new IncidentIQClient('https://test.incidentiq.com/services', 'test-api-key')).toThrow(/\/api\/v1\.0/);
     expect(hits).toHaveLength(0);
   });
 
@@ -135,12 +136,9 @@ describe('/services path guard', () => {
   });
 
   it.each(['https://test.incidentiq.com/%73ervices', 'https://test.incidentiq.com/%73%65rvices'])(
-    'refuses a percent-encoded services segment (%s)',
-    async (base) => {
-      const client = new IncidentIQClient(base, 'test-api-key');
-      await expect(client.request({ method: 'POST', url: '/tickets/all/all/Open', data: {} })).rejects.toThrow(
-        /\/services/,
-      );
+    'refuses a percent-encoded services base URL (%s)',
+    (base) => {
+      expect(() => new IncidentIQClient(base, 'test-api-key')).toThrow(ConfigError);
       expect(hits).toHaveLength(0);
     },
   );

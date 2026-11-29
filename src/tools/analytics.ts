@@ -12,7 +12,7 @@ import { GUID } from '../api/lookups.js';
 import { formatListPage } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import { PaginatedResponse } from '../types/common.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
 
 // Analytics-specific types
 export interface AnalyticsDataPoint {
@@ -242,7 +242,7 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
         const reportId: unknown = args?.reportId;
         // typeof first: RegExp.test coerces, so ['<guid>'] would otherwise pass.
         if (typeof reportId !== 'string' || !GUID.test(reportId)) {
-          return text('reportId must be a report GUID (use analytics_list_reports)');
+          return errorResult('reportId must be a report GUID (use analytics_list_reports)');
         }
         const id = pathSegment(reportId);
         // allSettled: an elements failure must not discard a successful detail.
@@ -253,40 +253,32 @@ export async function handleAnalyticsTool(name: string, args: any, client: Incid
         if (detail.status === 'rejected') {
           // IIQ answers an unknown report ID with 500 (probe 2026-11-24); other failures use the shared path.
           if (detail.reason?.response?.status === 500) {
-            return text(`No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`);
+            // Flagged: a 500 may also be an outage, so a client must not read it as a clean answer (Codex review).
+            return errorResult(`No report found for ID ${reportId} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`);
           }
           throw detail.reason;
         }
         const report = detail.value?.Item;
-        if (!report) return text(`No report found for ID ${reportId}; use analytics_list_reports for valid IDs.`);
+        if (!report) {
+          const missing = `No report found for ID ${reportId}; use analytics_list_reports for valid IDs.`;
+          // A failed elements request means the lookup was incomplete, so the answer is not clean (Codex review).
+          return elements.status === 'rejected' ? errorResult(missing) : text(missing);
+        }
         const details = `Report: ${titleOf(report)}\nKey: ${report.ReportKey || 'N/A'} | Display Order: ${report.DisplayOrder} | Sidebar Visible: ${report.IsSidebarVisible ? 'Yes' : 'No'}\nID: ${report.ReportId}`;
-        return text(`${details}\n\n${renderElements(elements)}`);
+        const body = `${details}\n\n${renderElements(elements)}`;
+        // The details are kept, but a failed elements request is still a failed call (Codex review).
+        return elements.status === 'rejected' ? errorResult(body) : text(body);
       }
 
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown analytics tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown analytics tool "${name}".`);
     }
   } catch (error: any) {
     // Check if it's a 404 (endpoint doesn't exist)
     if (error.response?.status === 404) {
-      return {
-        content: [{
-          type: 'text',
-          text: `Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`,
-        }],
-      };
+      return errorResult(`Analytics endpoint not available. This may require specific permissions or module licensing.\n\nError: ${error.response?.data?.Message || 'Endpoint not found'}`);
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

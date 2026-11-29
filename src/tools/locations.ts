@@ -8,10 +8,11 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { recordPath } from './metadata.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_TYPES, resolveIds } from '../api/lookups.js';
-import { formatListPage, iiqListAll, iiqServerTotal, matchesText, withTruncationNote } from '../api/paging.js';
+import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize, withTruncationNote } from '../api/paging.js';
 import { IIQAsset, IIQFilter, IIQLocation, PaginatedResponse } from '../types/common.js';
 import { renderAssetRow } from './assets.js';
 
@@ -221,7 +222,7 @@ export const locationTools: ToolDefinition[] = [
         },
         buildingId: {
           type: 'string',
-          description: 'Limit to specific building',
+          description: 'Limit to one building (location GUID)',
         },
       },
       required: ['roomType'],
@@ -236,7 +237,7 @@ export const locationTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Location ID',
+          description: 'Location GUID',
         },
         assetType: {
           type: 'string',
@@ -530,7 +531,8 @@ ${roomList}`,
           const [assetTypeId] = await resolveIds(client, ASSET_TYPES, [args.assetType]);
           filters.push({ Facet: 'AssetType', Id: assetTypeId });
         }
-        const paging = { PageIndex: args.pageIndex || 0, PageSize: args.pageSize || 25 };
+        // Normalised like every other paged request, so a fractional value is sent, counted and shown as one page.
+        const paging = { PageIndex: normalizePageIndex(args.pageIndex), PageSize: normalizePageSize(args.pageSize || 25) };
         const readPage = (pageIndex: number) => client.request<PaginatedResponse<IIQAsset>>({
           method: 'POST',
           url: '/assets',
@@ -580,29 +582,14 @@ ID: ${location.LocationId}`,
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced location tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced location tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
-      return {
-        content: [{
-          type: 'text',
-          text: 'Location or resource not found.',
-        }],
-      };
+      return notFoundResult('Location or resource not found.', error, recordPath(name, args));
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

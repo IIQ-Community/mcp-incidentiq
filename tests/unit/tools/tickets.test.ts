@@ -396,6 +396,7 @@ describe('ticket_search facet filtering', () => {
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['notanemail'] }, testClient());
     expect(result.content[0].text as string).toContain('Invalid email');
+    expect(result.isError).toBe(true);
     expect(postTicketsCalled).toBe(false);
   });
 
@@ -412,6 +413,7 @@ describe('ticket_search facet filtering', () => {
     );
     const result = await handleTicketTool('ticket_search', { agentEmails: ['ghost@example.org'] }, testClient());
     expect(result.content[0].text as string).toContain('No user found for');
+    expect(result.isError).toBe(true);
     expect(postTicketsCalled).toBe(false);
   });
 
@@ -434,6 +436,31 @@ describe('ticket_search facet filtering', () => {
     expect(text).toContain('scanned 5 of 10 pages');
     expect(postCount).toBeLessThanOrEqual(5);
     expect(getTicketCalled).toBe(false);
+  });
+
+  // Codex review: validation accepts an uppercase GUID, so the status filter compares case-insensitively.
+  it('matches an uppercase status ID against the lowercase ID IIQ returns', async () => {
+    const status = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    server.use(http.post(`${BASE}/tickets`, () => HttpResponse.json({
+      Items: [mkTicket('1', status, 'a'), mkTicket('2', 'other', 'a')], ItemCount: 2, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 2 },
+    })));
+    const text = (await handleTicketTool('ticket_search', { statusIds: [status.toUpperCase()] }, testClient())).content[0].text as string;
+    expect(text).toMatch(/^Found 1 tickets \(showing 1\)/);
+    expect(text).toContain('#1001');
+  });
+
+  // Codex review: fractional paging rounds down once (issue #98), so both branches name the same page.
+  it.each([[{}], [{ statusIds: ['s1'] }]])('rounds fractional paging the same way with %j', async (filter) => {
+    const params: string[] = [];
+    const items = Array.from({ length: 6 }, (_, i) => mkTicket(String(i), 's1', 'a'));
+    server.use(http.post(`${BASE}/tickets`, ({ request }) => {
+      params.push(new URL(request.url).search);
+      return HttpResponse.json({ Items: items, ItemCount: 6, Paging: { PageIndex: 0, PageCount: 1, PageSize: 100, TotalRows: 6 } });
+    }));
+    const text = (await handleTicketTool('ticket_search', { ...filter, pageIndex: 1.9, pageSize: 2.8 }, testClient())).content[0].text as string;
+    expect(text).toMatch(/\nPage 2 of \d+$/);
+    if ('statusIds' in filter) expect(text).toMatch(/\(showing 2\)/);
+    else expect(params[0]).toBe('?$p=1&$s=2');
   });
 
   it('surfaces a page-fetch failure as an error (never partial-as-complete)', async () => {

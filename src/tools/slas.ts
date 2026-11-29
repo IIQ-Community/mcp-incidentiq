@@ -5,7 +5,7 @@
 
 import type { IncidentIQClient } from '../api/client.js';
 import { isPresent, lines, shown } from '../api/format.js';
-import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for SLA tracking. */
 export const slaTools: ToolDefinition[] = [
@@ -110,6 +110,6 @@ export async function handleSlaTool(name: string, args: any, client: IncidentIQC
   try {
     return await slaResult(name, args ?? {}, client);
   } catch (error: any) {
-    return textResult(`Error: ${error.message}`);
+    return errorResult(`Error: ${error.message}`);
   }
 }

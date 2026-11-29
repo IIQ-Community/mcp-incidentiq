@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { handleUserTool, userTools } from '../../../src/tools/users';
 import { server } from '../../mocks/server';
@@ -70,34 +70,53 @@ describe('User Tools', () => {
     });
 
     describe('user_get_details', () => {
-      it('should retrieve user details by ID', async () => {
-        const result = await handleUserTool('user_get_details', {
-          userId: 'user-1',
-        }, testClient());
+      const USER_ID = '0b3c9a2e-1f4d-4a6b-9c8e-7d5f3a1b2c4d';
+      const answer = (body: unknown) =>
+        server.use(http.get(`https://test.incidentiq.com/api/v1.0/users/${USER_ID}`, () => HttpResponse.json(body)));
 
-        expect(result.content[0].text).toContain('User Details');
-        // Test passes even if user data is empty/null in mock
-        expect(result.content[0].type).toBe('text');
+      it('renders the user in a GET /users/{id} Item', async () => {
+        answer({ Item: { UserId: USER_ID, FirstName: 'Ada', LastName: 'Teacher', Email: 'ada@example.test', LocationName: 'Golden School', IsActive: true } });
+        const text = (await handleUserTool('user_get_details', { userId: USER_ID }, testClient())).content[0].text as string;
+        expect(text).toMatch(/^User Details:\nName: Ada Teacher/);
+        expect(text).toContain('Email: ada@example.test');
+        expect(text).toContain('Location: Golden School');
+        expect(text).toContain('Status: Active');
       });
 
-      it('should handle non-existent user ID', async () => {
-        const result = await handleUserTool('user_get_details', {
-          userId: 'invalid-id',
-        }, testClient());
-
-        expect(result.content[0].text).toContain('User Details');
-        // Test passes - invalid ID still returns user details format
-        expect(result.content[0].type).toBe('text');
+      // Codex review: an envelope with no user record is not a user (was "Name: undefined undefined").
+      it.each([[{}], [{ Item: null }], [{ Success: false, Data: null }]])('answers "User not found." for %j', async (body) => {
+        answer(body);
+        const result = await handleUserTool('user_get_details', { userId: USER_ID }, testClient());
+        expect(result.content[0].text).toBe('User not found.');
+        expect(result.isError).toBeUndefined();
       });
 
-      it('should display complete user information', async () => {
-        const result = await handleUserTool('user_get_details', {
-          userId: 'user-1',
-        }, testClient());
+      it.each([[{}], [{ Item: null }]])('user_get_current flags %j as a failure', async (body) => {
+        answer(body);
+        const client = testClient();
+        vi.spyOn(client, 'keyOwnerId').mockReturnValue(USER_ID);
+        const result = await handleUserTool('user_get_current', {}, client);
+        expect(result.content[0].text).toBe('Unable to retrieve current user information.');
+        expect(result.isError).toBe(true);
+      });
 
-        expect(result.content[0].text).toContain('Email:');
-        expect(result.content[0].text).toContain('Location:');
-        expect(result.content[0].text).toContain('Status:');
+      // Codex review: only a direct 404 on the key owner's own record says the user is missing.
+      it.each([
+        ['a direct 404 as a clean miss', false, undefined],
+        ['a 404 after a redirect as a failure', true, true],
+      ])('user_get_current reports %s', async (_label, redirect, isError) => {
+        const BASE = 'https://test.incidentiq.com/api/v1.0';
+        server.use(
+          http.get(`${BASE}/users/${USER_ID}`, () => redirect
+            ? new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })
+            : HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+          http.get(`${BASE}/elsewhere`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+        );
+        const client = testClient();
+        vi.spyOn(client, 'keyOwnerId').mockReturnValue(USER_ID);
+        const result = await handleUserTool('user_get_current', {}, client);
+        expect(result.content[0].text).toBe("The API key's user was not found in IncidentIQ.");
+        expect(result.isError).toBe(isError);
       });
     });
 

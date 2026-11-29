@@ -5,7 +5,7 @@
 
 import type { IncidentIQClient } from '../api/client.js';
 import { isPresent, lines, shown } from '../api/format.js';
-import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** MCP tool definitions for customizable data views. */
 export const viewTools: ToolDefinition[] = [
@@ -95,6 +95,6 @@ export async function handleViewTool(name: string, _args: any, client: IncidentI
     const views = await list.read(client);
     return textResult(views.length ? `${list.title} (${views.length}):\n\n${views.map(viewRow).join('\n\n')}` : list.emptyText);
   } catch (error: any) {
-    return textResult(`Error: ${error.message}`);
+    return errorResult(`Error: ${error.message}`);
   }
 }

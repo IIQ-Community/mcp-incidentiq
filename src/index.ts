@@ -11,9 +11,12 @@ import dotenv from 'dotenv';
 // Load environment variables. quiet:true keeps dotenv's startup log off stdout: this
 // process speaks MCP JSON-RPC over stdout (StdioServerTransport below), so any stray stdout
 // write would corrupt the protocol stream. dotenv v17 changed the default to quiet:false, so
-// set it explicitly (the option is a no-op on the currently pinned 16.x, protective on 17.x).
-dotenv.config({ quiet: true });
+// set it explicitly. debug:false likewise overrides an inherited DOTENV_CONFIG_DEBUG, whose
+// lines dotenv writes to stdout (Codex review).
+dotenv.config({ quiet: true, debug: false });
 
+import { IncidentIQClient } from './api/client.js';
+import { ConfigError } from './config.js';
 import { createToolRouter } from './router.js';
 
 // Create server instance for IncidentIQ K-12 service management platform
@@ -30,24 +33,24 @@ const server = new Server(
   }
 );
 
-// Tool list + name -> handler dispatch (see router.ts)
-const router = createToolRouter();
-
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: router.listTools() }));
-
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
-  return router.callTool(name, args);
-});
-
-// Start the server
+// Start the server. The client is built here, not at import, so a bad setting is reported by main().catch.
 async function main() {
+  // Tool list + name -> handler dispatch (see router.ts)
+  const router = createToolRouter(new IncidentIQClient());
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: router.listTools() }));
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
+    return router.callTool(name, args);
+  });
+
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error('IncidentIQ MCP Server started - Ready to support K-12 IT operations');
 }
 
+// One line, no stack: a ConfigError message is written to be safe to print; any other error may carry
+// request details, so only a fixed message is shown.
 main().catch((error) => {
-  console.error('Fatal error:', error);
+  console.error(error instanceof ConfigError ? `Error: ${error.message}` : 'Error: server failed to start');
   process.exit(1);
 });

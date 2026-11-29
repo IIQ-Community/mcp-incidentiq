@@ -13,8 +13,8 @@
 import { IncidentIQClient } from '../api/client.js';
 import { pathSegment } from '../api/path.js';
 import { formatTicketSla } from './slas.js';
-import type { ToolDefinition, ToolResult } from './result.js';
-import { iiqPagingParams, iiqTotalRows } from '../api/paging.js';
+import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { iiqPagingParams, iiqTotalRows, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import {
   Ticket,
   TicketDetail,
@@ -30,7 +30,6 @@ import {
   filterByStatusId,
   formatTicketStatus,
   isValidEmail,
-  resolveMaxPages,
 } from './ticket-search.js';
 
 
@@ -328,12 +327,7 @@ export async function handleTicketTool(name: string, args: any, client: Incident
         if (searchArgs.agentEmails && searchArgs.agentEmails.length > 0) {
           const malformed = searchArgs.agentEmails.filter((email) => !isValidEmail(email));
           if (malformed.length > 0) {
-            return {
-              content: [{
-                type: 'text',
-                text: `Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`,
-              }],
-            };
+            return errorResult(`Invalid email address(es): ${malformed.join(', ')}. Provide well-formed email addresses.`);
           }
           const unresolved: string[] = [];
           for (const email of searchArgs.agentEmails) {
@@ -349,12 +343,8 @@ export async function handleTicketTool(name: string, args: any, client: Incident
             }
           }
           if (unresolved.length > 0) {
-            return {
-              content: [{
-                type: 'text',
-                text: `No user found for: ${unresolved.join(', ')}. Verify the email address(es).`,
-              }],
-            };
+            // The requested agent filter cannot be applied, so the search is not run: a failed call.
+            return errorResult(`No user found for: ${unresolved.join(', ')}. Verify the email address(es).`);
           }
         }
 
@@ -371,8 +361,10 @@ export async function handleTicketTool(name: string, args: any, client: Incident
         };
         if (filters.length > 0) basePayload.Filters = filters;
 
-        const pageSize = searchArgs.pageSize ?? 20;
-        const pageIndex = searchArgs.pageIndex ?? 0;
+        // Normalised once (fractions round down, issue #98) so the request, the status-filtered slice and the
+        // footer all name the same page.
+        const pageSize = normalizePageSize(searchArgs.pageSize ?? 20);
+        const pageIndex = normalizePageIndex(searchArgs.pageIndex ?? 0);
         const statusFilter = searchArgs.statusIds ?? [];
 
         let pageItems: Ticket[];
@@ -384,7 +376,7 @@ export async function handleTicketTool(name: string, args: any, client: Incident
           // The server status facet returns nothing, so filter client-side by WorkflowStep.StatusId over a
           // bounded sequential page scan (no per-ticket detail fetch, no unbounded concurrency).
           const wantedStatusIds = new Set(statusFilter);
-          const maxPages = resolveMaxPages(process.env.IIQ_TICKET_FILTER_MAX_PAGES);
+          const maxPages = client.settings.ticketFilterMaxPages;
           const scanPageSize = 100;
 
           const firstPage = await client.request<PaginatedResponse<Ticket>>({
@@ -784,23 +776,9 @@ ID: ${ticket.TicketId}`,
       }
       
       default:
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error: Unknown ticket tool "${name}".`,
-            },
-          ],
-        };
+        return errorResult(`Error: Unknown ticket tool "${name}".`);
     }
   } catch (error: any) {
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Error: ${error.message}`,
-        },
-      ],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

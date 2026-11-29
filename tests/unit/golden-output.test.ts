@@ -205,9 +205,19 @@ const WRITE_SUCCESS_CASES: [string, Record<string, unknown>][] = [
   ['notification_mark_read', { notification_id: GUID }],
 ];
 
+// Spec A (C2, D11): invalid arguments stop at the router; each must record zero requests.
+const INVALID_CASES: [string, Record<string, unknown>][] = [
+  ['ticket_set_urgency', { ticketId: GUID, isUrgent: 'false' }],
+  ['ticket_get', {}],
+  ['ticket_get', { ticketId: 'not-a-guid' }],
+  ['ticket_unassign', { ticketId: GUID, unassignFrom: 'nobody' }],
+  ['ticket_search', { pageSize: 101 }],
+];
+
 const cases: [string, Record<string, unknown>][] = [
   ...router.listTools().map((tool): [string, Record<string, unknown>] => [tool.name, argsFor(tool.name)]),
   ...EXTRA_CASES,
+  ...INVALID_CASES,
 ];
 
 const requests: string[] = [];
@@ -234,16 +244,22 @@ describe('golden tool output', () => {
   });
 
   it.each(cases)('%s %j', async (name, args) => {
-    const result = await record(name, args);
+    const { isError, ...result } = await record(name, args);
+    if (INVALID_CASES.some(([n, a]) => n === name && a === args)) {
+      expect(result.text).toMatch(new RegExp(`^Error: Invalid arguments for ${name}: `));
+      expect(result.requests).toEqual([]);
+    }
     expectNoRawJson(name, result.text);
+    expectErrorFlag(name, result.text, isError);
     expect(result).toMatchSnapshot();
   });
 
   it.each(WRITE_SUCCESS_CASES)('%s %j when IIQ reports StatusCode 200', async (name, args) => {
     server.use(http.post('https://test.incidentiq.com/api/v1.0/notifications/*', () => HttpResponse.json({ StatusCode: 200 })));
     try {
-      const result = await record(name, args);
+      const { isError, ...result } = await record(name, args);
       expectNoRawJson(name, result.text);
+      expectErrorFlag(name, result.text, isError);
       expect(result).toMatchSnapshot();
     } finally {
       server.resetHandlers();
@@ -262,17 +278,33 @@ function expectNoRawJson(name: string, text: string): void {
   expect(text, `${name} printed undefined`).not.toMatch(/\bundefined\b/);
 }
 
-async function record(name: string, args: Record<string, unknown>): Promise<{ text: string; requests: string[] }> {
+/**
+ * Spec A criterion 4: `isError` is set exactly when the call failed. These are the failure texts the tools
+ * print; "not found" answers are results, not failures. Checked beside the snapshot, which stays text-only.
+ */
+const FAILURE_TEXT =
+  /^(Error: |Failed to mark |Analytics endpoint not available|Invalid email address|No user found for: |reportId must be a report GUID|Unable to retrieve current user)|may not be available|\(IncidentIQ returned 500\)|\nElements: unavailable \(|^No report found for ID |Note: (\d+) of \2 issue names could not be read/;
+function expectErrorFlag(name: string, text: string, isError: boolean | undefined): void {
+  expect(isError === true, `${name} isError`).toBe(FAILURE_TEXT.test(text));
+}
+
+async function record(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ text: string; requests: string[]; isError?: boolean }> {
   requests.length = 0;
   const fixtures = CASE_FIXTURES[name];
   if (fixtures) server.use(...fixtures);
   let text: string;
+  let isError: boolean | undefined;
   try {
-    text = (await router.callTool(name, args)).content.map((c) => c.text).join('\n');
+    const result = await router.callTool(name, args);
+    text = result.content.map((c) => c.text).join('\n');
+    isError = result.isError;
   } catch (error) {
     text = `THROWN: ${(error as Error).message}`;
   } finally {
     if (fixtures) server.resetHandlers();
   }
-  return { text, requests: [...requests] };
+  return { text, requests: [...requests], isError };
 }

@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { errorResult, followedRedirect, textResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ASSET_STATUSES, ASSET_TYPES, resolveIds } from '../api/lookups.js';
 import {
@@ -116,9 +116,17 @@ async function pagedAssetList(
     params: iiqPagingParams(index, pageSize),
   });
   const response = await readPage(pageIndex);
+  let total: number;
+  try {
+    total = await iiqServerTotal(response, pageIndex, readPage);
+  } catch (error: any) {
+    // The page-zero re-read shares the search URL, so the outer 404 handling would read its failure as
+    // "none found"; a failed total lookup is a failed call (Codex review).
+    return errorResult(`Error: ${error.message}`);
+  }
   return formatListPage({
     rows: response?.Items ?? [],
-    total: await iiqServerTotal(response, pageIndex, readPage),
+    total,
     pageIndex,
     pageSize,
     noun,
@@ -142,7 +150,7 @@ export const assetTools: ToolDefinition[] = [
         },
         viewId: {
           type: 'string',
-          description: 'Use a saved view for filtering (Professional tier)',
+          description: 'Saved view GUID to filter by (Professional tier)',
         },
         assetType: {
           type: 'string',
@@ -154,15 +162,15 @@ export const assetTools: ToolDefinition[] = [
         },
         locationId: {
           type: 'string',
-          description: 'Filter by building/location ID',
+          description: 'Filter by building/location GUID',
         },
         roomId: {
           type: 'string',
-          description: 'Filter by room ID (LocationRoomId), sent as the `room` facet',
+          description: 'Filter by room GUID (LocationRoomId), sent as the `room` facet',
         },
         assignedUserId: {
           type: 'string',
-          description: 'Filter by the assigned user\'s ID (OwnerId, student or staff), sent as the `user` facet',
+          description: 'Filter by the assigned user\'s GUID (OwnerId, student or staff), sent as the `user` facet',
         },
         includeDeleted: {
           type: 'boolean',
@@ -290,7 +298,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         userId: {
           type: 'string',
-          description: 'User ID',
+          description: 'User GUID',
         },
         includeAll: {
           type: 'boolean',
@@ -318,7 +326,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         roomId: {
           type: 'string',
-          description: 'Room/classroom ID',
+          description: 'Room/classroom GUID',
         },
         pageSize: {
           type: 'number',
@@ -340,7 +348,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         locationId: {
           type: 'string',
-          description: 'Location/building ID',
+          description: 'Location/building GUID',
         },
         unitNumber: {
           type: 'string',
@@ -388,7 +396,7 @@ export const assetTools: ToolDefinition[] = [
       properties: {
         assetId: {
           type: 'string',
-          description: 'Asset ID to get history for',
+          description: 'Asset GUID to get history for',
         },
         pageSize: {
           type: 'number',
@@ -719,7 +727,7 @@ ${fundingList}
           });
         } catch (error: any) {
           // IIQ answers 404 when the asset has no spares (verified 2026-11-07).
-          if (error?.response?.status !== 404) throw error;
+          if (error?.response?.status !== 404 || followedRedirect(error)) throw error;
         }
         return assetListText(
           response,
@@ -729,31 +737,15 @@ ${fundingList}
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced asset tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced asset tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially for lookup endpoints
-    if (error.response?.status === 404) {
-      if (name.includes('find_by') || name.includes('search_by')) {
-        return {
-          content: [{
-            type: 'text',
-            text: `No asset found with the specified identifier.`,
-          }],
-        };
-      }
+    if (error.response?.status === 404 && (name.includes('find_by') || name.includes('search_by'))) {
+      const body = 'No asset found with the specified identifier.';
+      return followedRedirect(error) ? errorResult(body) : textResult(body);
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

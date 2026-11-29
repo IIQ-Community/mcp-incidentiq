@@ -191,20 +191,32 @@ describe('analytics_get_report (N3, N6)', () => {
     expect(await textOf('analytics_get_report', { reportId: R })).toBe(`${DETAILS}\n\nNo elements.`);
   });
 
-  it('maps a detail 500 to "no report found"', async () => {
+  it('maps a detail 500 to "no report found", flagged as a failure', async () => {
     failWith(`/analytics/reports/${R}`, 500);
     serve(`/analytics/reports/elements/${R}`, { ItemCount: 0, Items: [] });
-    expect(await textOf('analytics_get_report', { reportId: R })).toBe(
-      `No report found for ID ${R} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.`
-    );
+    expect(await handleAnalyticsTool('analytics_get_report', { reportId: R }, testClient())).toEqual({
+      content: [{ type: 'text', text: `No report found for ID ${R} (IncidentIQ returned 500); use analytics_list_reports for valid IDs.` }],
+      isError: true,
+    });
+  });
+
+  it('flags "no report found" when the elements request also failed', async () => {
+    serve(`/analytics/reports/${R}`, {});
+    failWith(`/analytics/reports/elements/${R}`, 500);
+    expect(await handleAnalyticsTool('analytics_get_report', { reportId: R }, testClient())).toEqual({
+      content: [{ type: 'text', text: `No report found for ID ${R}; use analytics_list_reports for valid IDs.` }],
+      isError: true,
+    });
   });
 
   it('keeps the details when only the elements request fails', async () => {
     serve(`/analytics/reports/${R}`, detail);
     failWith(`/analytics/reports/elements/${R}`, 500);
-    const text = await textOf('analytics_get_report', { reportId: R });
+    const result = await handleAnalyticsTool('analytics_get_report', { reportId: R }, testClient());
+    const text = result.content[0].text as string;
     expect(text.startsWith(`${DETAILS}\n\nElements: unavailable (`)).toBe(true);
     expect(text).not.toContain('No report found');
+    expect(result.isError).toBe(true);
   });
 
   it('uses the existing error path for any other detail failure', async () => {

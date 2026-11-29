@@ -12,7 +12,9 @@ import { slaTools, handleSlaTool } from './tools/slas.js';
 import { viewTools, handleViewTool } from './tools/views.js';
 import { notificationTools, handleNotificationTool } from './tools/notifications.js';
 import { analyticsTools, handleAnalyticsTool } from './tools/analytics.js';
-import type { ToolDefinition, ToolHandler, ToolResult } from './tools/result.js';
+import { errorResult, type ToolDefinition, type ToolHandler, type ToolResult } from './tools/result.js';
+import { annotationsFor, TOOL_TITLES } from './tools/metadata.js';
+import { constrainSchema, validateArgs } from './tools/validate.js';
 
 export type { ToolDefinition, ToolResult } from './tools/result.js';
 
@@ -44,7 +46,7 @@ function wrapped(handle: ToolHandler): ToolHandler {
       const result = await handle(name, args);
       return isToolResult(result) ? result : text(JSON.stringify(result, null, 2));
     } catch (error: any) {
-      return text(`Error: ${error.message}`);
+      return errorResult(`Error: ${error.message}`);
     }
   };
 }
@@ -71,19 +73,26 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
   async function testConnection(): Promise<ToolResult> {
     try {
       const result = await client.testConnection();
-      return text(
-        result.connected
-          ? `✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${process.env.IIQ_API_BASE_URL}`
-          : `❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`
-      );
+      return result.connected
+        ? text(`✅ Connected to IncidentIQ\nDistrict: ${result.districtName || 'Unknown'}\nAPI Base URL: ${client.settings.baseUrl}`)
+        : errorResult(`❌ Connection failed: ${result.error}\nPlease check your API key and base URL configuration.`);
     } catch (error: any) {
-      return text(`Connection error: ${error.message}`);
+      return errorResult(`Connection error: ${error.message}`);
     }
   }
 
+  // Advertised schemas carry the GUID patterns and paging bounds that callTool enforces (Spec A, C2), plus
+  // each tool's title and behaviour hints (D17).
+  const tools = [testConnectionTool, ...routes.flatMap((route) => route.tools)].map((tool) => ({
+    ...constrainSchema(tool),
+    title: TOOL_TITLES[tool.name],
+    annotations: annotationsFor(tool.name),
+  }));
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
   return {
     listTools(): ToolDefinition[] {
-      return [testConnectionTool, ...routes.flatMap((route) => route.tools)];
+      return tools;
     },
 
     /** Returns the route prefix that would handle `name`, or undefined when no route claims it. */
@@ -93,10 +102,19 @@ export function createToolRouter(client: IncidentIQClient = new IncidentIQClient
     },
 
     async callTool(name: string, args: any): Promise<ToolResult> {
+      // A routed name with no advertised schema (e.g. a removed tool) skips validation and reaches its
+      // module, which answers "Unknown ... tool" without a request.
+      const tool = byName.get(name);
+      let checked = args;
+      if (tool) {
+        const result = validateArgs(tool, args);
+        if (!result.ok) return errorResult(result.message);
+        checked = result.args;
+      }
       if (name === testConnectionTool.name) return testConnection();
       const route = routes.find((r) => name.startsWith(r.prefix));
       if (!route) throw new Error(`Unknown tool: ${name}`);
-      return (await route.handle(name, args)) as ToolResult;
+      return (await route.handle(name, checked)) as ToolResult;
     },
   };
 }

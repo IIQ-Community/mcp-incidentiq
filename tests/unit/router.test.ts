@@ -3,6 +3,35 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../mocks/server';
 import { createToolRouter } from '../../src/router';
 import type { IncidentIQClient } from '../../src/api/client';
+import { withClient } from '../helpers/client';
+import { handleAnalyticsTool } from '../../src/tools/analytics';
+import { handleAssetTool } from '../../src/tools/assets';
+import { handleCustomFieldTool } from '../../src/tools/customfields';
+import { handleIssuesTool } from '../../src/tools/issues';
+import { handleLocationTool } from '../../src/tools/locations';
+import { handleNotificationTool } from '../../src/tools/notifications';
+import { handlePartsTool } from '../../src/tools/parts';
+import { handlePurchaseOrderTool } from '../../src/tools/purchaseorders';
+import { handleSlaTool } from '../../src/tools/slas';
+import { handleTeamTool } from '../../src/tools/teams';
+import { handleTicketTool } from '../../src/tools/tickets';
+import { handleUserTool } from '../../src/tools/users';
+import { RECORD_LOOKUPS } from '../../src/tools/metadata';
+
+/**
+ * Calls a module handler directly, bypassing the router's argument validation (Spec A), so these tests keep
+ * proving the second layer: pathSegment() and the handlers' own ID checks.
+ */
+const MODULES = {
+  analytics_: handleAnalyticsTool, asset_: handleAssetTool, customfield_: handleCustomFieldTool,
+  issues_: handleIssuesTool, location_: handleLocationTool, notification_: handleNotificationTool,
+  parts_: handlePartsTool, purchaseorder_: handlePurchaseOrderTool, sla_: handleSlaTool, team_: handleTeamTool,
+  ticket_: handleTicketTool, user_: handleUserTool,
+};
+function moduleCall(name: string, args: Record<string, unknown>) {
+  const [, handler] = Object.entries(MODULES).find(([prefix]) => name.startsWith(prefix))!;
+  return withClient(handler)(name, args);
+}
 
 const BASE = 'https://test.incidentiq.com/api/v1.0';
 
@@ -92,7 +121,9 @@ describe('tool router', () => {
     }));
     const text = (await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET })).content[0]?.text ?? '';
     const module = name.startsWith('team_') ? 'team' : 'purchase order';
+    const result = await router.callTool(name, { teamId: TICKET, purchaseOrderId: TICKET });
     expect(text).toBe(`Error: Unknown ${module} tool: ${name}`);
+    expect(result.isError).toBe(true);
     expect(paths).toEqual([]);
   });
 
@@ -128,9 +159,10 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
     }));
-    const text = (await router.callTool('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
+    const text = (await moduleCall('analytics_get_report', { reportId: '../users/me' })).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be a report GUID/);
+    expect((await moduleCall('analytics_get_report', { reportId: '../users/me' })).isError).toBe(true);
   });
 
   it.each([
@@ -156,7 +188,7 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return new HttpResponse(null, { status: 404 });
     }));
-    await router.callTool(name, args);
+    await moduleCall(name, args);
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.filter((p) => p.endsWith('/users/me'))).toEqual([]);
     expect(paths.some((p) => p.includes('..%2Fusers%2Fme'))).toBe(true);
@@ -181,7 +213,7 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [{ Name: 'leaked' }] });
     }));
-    const text = (await router.callTool(name, args)).content[0]?.text ?? '';
+    const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/must be an ID/);
     expect(text).not.toContain('leaked');
@@ -206,10 +238,62 @@ describe('tool router', () => {
       paths.push(new URL(request.url).pathname);
       return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
     }));
-    const text = (await router.callTool(name, args)).content[0]?.text ?? '';
+    const text = (await moduleCall(name, args)).content[0]?.text ?? '';
     expect(paths).toEqual([]);
     expect(text).toMatch(/^Error: .*path segment/);
   });
+
+  // Spec A (C2): through the router the same values stop at argument validation, before any handler runs.
+  it.each([
+    ['analytics_get_report', { reportId: '../users/me' }, 'reportId must be a GUID'],
+    ['asset_get_history', { assetId: '../users/me' }, 'assetId must be a GUID'],
+    ['customfield_get_ticket_values', { ticketId: '../users/me' }, 'ticketId must be a GUID'],
+    ['parts_get_details', { partId: '..' }, 'partId must be a GUID'],
+    ['user_get_details', { userId: '..' }, 'userId must be a GUID'],
+    ['ticket_get', { ticketId: '..' }, 'ticketId must be a GUID'],
+    ['ticket_mark_duplicate', { ticketId: TICKET, originalTicketId: '..' }, 'originalTicketId must be a GUID'],
+    ['ticket_unassign', { ticketId: TICKET, unassignFrom: '..' }, 'unassignFrom must be one of '],
+    ['sla_get_ticket_status', { ticket_id: '..' }, 'ticket_id must be a GUID'],
+    ['notification_mark_read', { notification_id: '..' }, 'notification_id must be a GUID'],
+  ])('router rejects %s %j before any request', async (name, args, issue) => {
+    const paths: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json({ Item: { Name: 'leaked' }, Items: [] });
+    }));
+    const result = await router.callTool(name, args);
+    expect(result.content[0].text).toMatch(new RegExp(`^Error: Invalid arguments for ${name}: .*${issue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    expect(result.isError).toBe(true);
+    expect(paths).toEqual([]);
+  });
+
+  // Codex review: an overflowing JSON page index (1e400 -> Infinity) is refused with zero requests.
+  it('router refuses a non-finite pageIndex before any request', async () => {
+    const paths: string[] = [];
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool('ticket_search', JSON.parse('{"pageIndex": 1e400}'));
+    expect(result.content[0].text).toBe('Error: Invalid arguments for ticket_search: pageIndex must be number');
+    expect(result.isError).toBe(true);
+    expect(paths).toEqual([]);
+  });
+
+  // Non-GUID path values (asset tags) still pass validation; pathSegment() stops the dot-only ones.
+  it.each([['asset_find_by_tag', { assetTag: '..' }], ['asset_search_by_tag', { tagPattern: '.' }]])(
+    'router still refuses a dot-only %s value without a request',
+    async (name, args) => {
+      const paths: string[] = [];
+      server.use(http.all(`${BASE}/*`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json({ Items: [] });
+      }));
+      const result = await router.callTool(name, args);
+      expect(result.isError).toBe(true);
+      expect(paths).toEqual([]);
+    },
+  );
 
   it.each([
     ['notification_query', 'POST /api/v1.0/notifications?$p=0&$s=20 {"IncludeRead":true,"IncludeArchived":false,"IncludeUnarchived":true}'],
@@ -258,5 +342,196 @@ describe('tool router', () => {
     const text = (await injected.callTool('analytics_asset_verification_type', {})).content[0]?.text ?? '';
     expect(request).toHaveBeenCalledWith({ method: 'GET', url: '/analytics/assets/by-verification-type' });
     expect(text).toContain('• Scan: 2 assets (100.0%)');
+  });
+});
+
+// Spec A criterion 4: isError is set exactly when a call failed, whatever the module and failure branch.
+describe('isError', () => {
+  const router = createToolRouter();
+  const GUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const FAILURE_TEXT =
+    /^(Error: |Failed to mark |Analytics endpoint not available|❌ Connection failed|Connection error|Unable to retrieve current user)|may not be available|\(IncidentIQ returned 500\)|\nElements: unavailable \(|^No report found for ID |Note: (\d+) of \2 issue names could not be read/;
+  // Schema-valid values for every required field, so each call passes validation and reaches its handler
+  // (a GUID for every boolean or enum would be refused by the router and never test the handler; Codex review).
+  const valueFor = (prop: { type?: string; enum?: unknown[] }): unknown => {
+    if (prop.enum) return prop.enum[0];
+    if (prop.type === 'boolean') return false;
+    if (prop.type === 'number') return 1;
+    if (prop.type === 'array') return [GUID];
+    return GUID;
+  };
+  const argsFor = (tool: { inputSchema: Record<string, unknown> }) => {
+    const props = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string; enum?: unknown[] }>;
+    const required = (tool.inputSchema.required as string[] | undefined) ?? [];
+    return Object.fromEntries(required.map((key) => [key, valueFor(props[key] ?? {})]));
+  };
+
+  // Lookups by tag or serial name one asset, and IIQ answers 404 for an asset with no spares (verified
+  // 2026-11-07): a 404 there is a "none" answer, not a failed call.
+  // Pinned copy of RECORD_LOOKUPS (src/tools/metadata.ts): the tools allowed a clean 404, and their ID argument.
+  const RECORD_LOOKUP_ARGS: Record<string, { arg: string; path: string }> = {
+    customfield_get_details: { arg: 'fieldId', path: 'custom-fields/' },
+    customfield_get_type_details: { arg: 'typeId', path: 'custom-fields/types/' },
+    customfield_get_options: { arg: 'fieldId', path: 'custom-fields/' },
+    issues_get_type_details: { arg: 'typeId', path: 'issues/types/' },
+    parts_get_details: { arg: 'partId', path: 'parts/' },
+    parts_get_supplier_details: { arg: 'supplierId', path: 'parts/suppliers/' },
+    parts_check_stock: { arg: 'partId', path: 'parts/' },
+    location_get_details: { arg: 'locationId', path: 'locations/' },
+    location_get_room_details: { arg: 'roomId', path: 'locations/rooms/' },
+    user_get_details: { arg: 'userId', path: 'users/' },
+  };
+  it('pins the record lookups allowed a clean 404', () => {
+    expect(RECORD_LOOKUPS).toEqual(RECORD_LOOKUP_ARGS);
+  });
+  const NONE_ON_404 = new Set(['asset_find_by_tag', 'asset_search_by_tag', 'asset_find_by_serial', 'asset_search_by_serial', 'asset_get_spares']);
+
+  it.each([500, 404, 401])('flags every failed IIQ answer for every tool when IIQ answers %s', async (status) => {
+    let requests = 0;
+    let lastPath = '';
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      requests++;
+      lastPath = new URL(request.url).pathname;
+      return HttpResponse.json({ Message: 'nope' }, { status });
+    }));
+    const wrong: string[] = [];
+    const noRequest: string[] = [];
+    let failures = 0;
+    for (const tool of router.listTools()) {
+      const before = requests;
+      const result = await router.callTool(tool.name, argsFor(tool));
+      const text = result.content.map((c) => c.text).join('\n');
+      expect(text, tool.name).not.toMatch(/^Error: Invalid arguments/);
+      // user_get_current needs a key whose token carries a user ID; the test key has none, so it answers
+      // without a request (covered by its own tests).
+      if (requests === before && tool.name !== 'user_get_current') noRequest.push(tool.name);
+      // Codex review: the flag is asserted directly, not derived from the text. Every failed IIQ answer is a
+      // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
+      // A clean 404 answer is allowed only for a pinned record lookup whose own record request failed.
+      const lookup = RECORD_LOOKUP_ARGS[tool.name];
+      const ownRecord = lookup !== undefined
+        && lastPath.toLowerCase() === `/api/v1.0/${lookup.path}${String(argsFor(tool)[lookup.arg])}`.toLowerCase();
+      const namesRecord = ownRecord || NONE_ON_404.has(tool.name);
+      const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
+      if (result.isError === true) failures++;
+      if (mustFail ? result.isError !== true : result.isError === true && !FAILURE_TEXT.test(text)) {
+        wrong.push(`${tool.name}: ${text.slice(0, 60)}`);
+      }
+      if (result.isError !== true && FAILURE_TEXT.test(text)) wrong.push(`${tool.name} (unflagged): ${text.slice(0, 60)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(noRequest).toEqual([]);
+    expect(failures).toBeGreaterThan(50);
+  });
+
+  // Codex review: a 404 is classified by the request that failed, not by the arguments.
+  // The field's type has its own ID, except in the case where both share one.
+  const TYPE_GUID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+  it.each([
+    ['parts_search with a supplier filter (GET /parts)', 'parts_search', { supplierId: GUID }, () => true],
+    ['location_get_assets (POST /assets)', 'location_get_assets', { locationId: GUID }, () => true],
+    ['customfield_get_ticket_values when only the follow-up types request fails', 'customfield_get_ticket_values',
+      { ticketId: GUID }, (path: string) => path.endsWith('/custom-fields/types')],
+    ['customfield_get_ticket_values when the values collection fails', 'customfield_get_ticket_values',
+      { ticketId: GUID }, (path: string) => path.includes('/values/')],
+    ['customfield_get_options when the field loads but its type request fails', 'customfield_get_options',
+      { fieldId: GUID }, (path: string) => path.includes('/custom-fields/types/')],
+    ['customfield_get_options when the field and its type share one ID', 'customfield_get_options',
+      { fieldId: TYPE_GUID }, (path: string) => path.includes('/custom-fields/types/')],
+  ])('flags a 404 on %s', async (_label, name, args, fails) => {
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      const path = new URL(request.url).pathname;
+      return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Item: { CustomFieldId: GUID, CustomFieldTypeId: TYPE_GUID, Name: 'Field' }, Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });
+    }));
+    const result = await router.callTool(name, args);
+    expect(result.isError, result.content[0].text).toBe(true);
+  });
+
+  // Codex review: a 404 that came after a redirect says nothing about the record, so it is flagged.
+  it('flags a 404 reached through a redirect', async () => {
+    server.use(
+      http.get(`${BASE}/custom-fields/${GUID}`, () => new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })),
+      http.get(`${BASE}/elsewhere`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })),
+    );
+    const result = await router.callTool('customfield_get_details', { fieldId: GUID });
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Custom field or resource not found.' }], isError: true });
+  });
+
+  it.each([...NONE_ON_404])('flags a 404 reached through a redirect for %s', async (toolName) => {
+    server.use(http.all(`${BASE}/*`, ({ request }) =>
+      new URL(request.url).pathname.endsWith('/elsewhere')
+        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+        : new HttpResponse(null, { status: 302, headers: { Location: `${BASE}/elsewhere` } })));
+    const tool = router.listTools().find((t) => t.name === toolName);
+    const required = (tool?.inputSchema.required as string[] | undefined) ?? [];
+    const result = await router.callTool(toolName, Object.fromEntries(required.map((key) => [key, 'TAG123'])));
+    expect(result.isError).toBe(true);
+  });
+
+  // Codex review: the page-zero total re-read shares the search URL, so its 404 must not read as "none found".
+  it.each([
+    ['asset_search_by_tag', 'tagPattern', 'assettag/search'],
+    ['asset_search_by_serial', 'serialPattern', 'serial/search'],
+  ])('flags %s when the page-zero total lookup fails', async (toolName, arg, path) => {
+    const pages: string[] = [];
+    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+      const page = new URL(request.url).searchParams.get('$p') ?? '';
+      pages.push(page);
+      return page === '0'
+        ? HttpResponse.json({ Message: 'nope' }, { status: 404 })
+        : HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 2 });
+    expect(pages).toEqual(['2', '0']);
+    expect(result.isError).toBe(true);
+  });
+
+  // Codex review: a fractional first-page index is page 0, so an empty answer needs no second request.
+  it.each([
+    ['asset_search_by_tag', 'tagPattern', 'assettag/search'],
+    ['asset_search_by_serial', 'serialPattern', 'serial/search'],
+  ])('%s reads a fractional first page once and answers it cleanly', async (toolName, arg, path) => {
+    const pages: string[] = [];
+    let calls = 0;
+    server.use(http.get(`${BASE}/assets/${path}/:pattern`, ({ request }) => {
+      pages.push(new URL(request.url).searchParams.get('$p') ?? '');
+      return calls++ === 0 ? HttpResponse.json({ Items: [] }) : HttpResponse.json({ Message: 'nope' }, { status: 404 });
+    }));
+    const result = await router.callTool(toolName, { [arg]: 'C1', pageIndex: 0.5 });
+    expect(pages).toEqual(['0']);
+    expect(result.isError).toBeUndefined();
+  });
+
+  // Codex review: location_get_assets sends its paging in the POST body, rounded like every other request.
+  it('location_get_assets sends whole-number paging and reads an empty first page once', async () => {
+    const bodies: unknown[] = [];
+    server.use(http.post(`${BASE}/assets`, async ({ request }) => {
+      bodies.push(((await request.json()) as { Paging?: unknown }).Paging);
+      return HttpResponse.json({ Items: [] });
+    }));
+    const result = await router.callTool('location_get_assets', { locationId: GUID, pageIndex: 0.5, pageSize: 2.8 });
+    expect(bodies).toEqual([{ PageIndex: 0, PageSize: 2 }]);
+    expect(result).toEqual({ content: [{ type: 'text', text: 'No assets found at this location.' }] });
+  });
+
+  it('keeps a 404 on a one-record request a clean "not found" answer', async () => {
+    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })));
+    const result = await router.callTool('customfield_get_details', { fieldId: GUID });
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Custom field or resource not found.' }] });
+  });
+
+  it('flags a failed test_connection and not a successful one', async () => {
+    expect((await router.callTool('test_connection', {})).isError).toBeUndefined();
+    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({}, { status: 401 })));
+    const failed = await router.callTool('test_connection', {});
+    expect(failed.content[0].text).toMatch(/^❌ Connection failed/);
+    expect(failed.isError).toBe(true);
+  });
+
+  it('flags a router-level throw', async () => {
+    const injected = createToolRouter({ request: vi.fn().mockRejectedValue(new Error('boom')) } as unknown as IncidentIQClient);
+    const result = await injected.callTool('analytics_asset_verification_type', {});
+    expect(result.content[0].text).toBe('Error: boom');
+    expect(result.isError).toBe(true);
   });
 });

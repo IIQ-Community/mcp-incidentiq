@@ -10,7 +10,7 @@ import { displayDay, isPresent, lines, segments, shown } from '../api/format.js'
 import { formatListPage, iiqListAll, iiqServerTotal, matchesText, normalizePageIndex, normalizePageSize } from '../api/paging.js';
 import { pathSegment } from '../api/path.js';
 import type { PaginatedResponse } from '../types/common.js';
-import { textResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, textResult, type ToolDefinition, type ToolResult } from './result.js';
 
 /** Purchase order as returned by GET /purchaseorders and /purchaseorders/{id} (live shape, probed 2026-11-27). */
 interface ListedPurchaseOrder {
@@ -218,6 +218,6 @@ export async function handlePurchaseOrderTool(name: string, args: any, client: I
   try {
     return await purchaseOrderResult(name, args ?? {}, client);
   } catch (error: any) {
-    return textResult(`Error: ${error.message}`);
+    return errorResult(`Error: ${error.message}`);
   }
 }

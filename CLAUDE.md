@@ -219,7 +219,18 @@ Every module in `src/tools/` (13 domains) follows one contract (#116):
   imports without an API key. Tests pass `testClient()` or `withClient(handler)` from `tests/helpers/client.ts`.
 - **Path IDs**: every value interpolated into a URL path goes through `pathSegment()` (`src/api/path.ts`), which
   encodes it and rejects empty, `.` and `..`. Query values use axios `params`.
-- **Errors** are returned as text (`Error: <message>`), not thrown; the router's `wrapped()` is only a safety net.
+- **Errors** are returned as text (`Error: <message>`), not thrown, through `errorResult()` (`src/tools/result.ts`),
+  which sets `isError: true`; the router's `wrapped()` is only a safety net. A "not found" answer is a result, not an error.
+- **Arguments** are validated by the router (`src/tools/validate.ts`, ajv) against the tool's advertised `inputSchema`
+  before the handler runs: no coercion, undeclared properties dropped, GUID `pattern` on ID fields, `pageSize >= 1`
+  (plus a documented `max: N`) and `pageIndex >= 0`. A handler still guards its own path IDs (`pathSegment()`).
+- **Settings** are read only in `src/config.ts` (`loadSettings()`, `SETTING_NAMES`); nothing else touches `process.env`.
+  A bad value throws `ConfigError` and the server exits 1 with one `Error:` line. `.env.example` and the README
+  settings table list exactly `SETTING_NAMES` (`tests/unit/settings-docs.test.ts`).
+- **Logging** goes to stderr only, through `src/api/log.ts`: method, status or error code and a redacted path, never
+  values, bodies or headers. stdout carries only JSON-RPC.
+- **Titles and annotations** for every tool live in `src/tools/metadata.ts` (`TOOL_TITLES`, `WRITE_TOOLS`); a new tool
+  needs a title there, and a tool that changes IncidentIQ data needs a `WRITE_TOOLS` entry.
 - **Guards**: `tests/unit/tool-module-standard.test.ts` pins the injected client and key-free import;
   `tests/unit/golden-output.test.ts` snapshots every tool's text and requests, so an output change is deliberate.
 

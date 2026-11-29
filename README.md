@@ -10,7 +10,6 @@
 > Model Context Protocol server for IncidentIQ - The #1 K-12 service management platform
 
 [![CI](https://github.com/IIQ-Community/mcp-incidentiq/actions/workflows/ci.yml/badge.svg)](https://github.com/IIQ-Community/mcp-incidentiq/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/github/package-json/v/IIQ-Community/mcp-incidentiq)](https://github.com/IIQ-Community/mcp-incidentiq/releases)
 [![Release](https://img.shields.io/github/v/release/IIQ-Community/mcp-incidentiq?sort=semver)](https://github.com/IIQ-Community/mcp-incidentiq/releases/latest)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://conventionalcommits.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
@@ -167,7 +166,7 @@ The three notification lists (`notification_query`, `notification_get_unread`, `
 ## Installation
 
 ### Prerequisites
-- [Node.js](https://nodejs.org) >= 22 (LTS)
+- [Node.js](https://nodejs.org) >= 22 (LTS); Node 24 is recommended and is what CI and releases use (see `.nvmrc`)
 - IncidentIQ API credentials from your district
 
 > **Note:** This server runs on Node.js and is launched by MCP clients via `node` (or `npx`),
@@ -178,8 +177,6 @@ The three notification lists (`notification_query`, `notification_get_unread`, `
 Released versions are published to **GitHub Packages** as `@iiq-community/mcp-incidentiq` and the package tarball is attached to each **GitHub Release**. Two install paths:
 
 **A — GitHub Packages registry (requires a token).** GitHub Packages requires authentication even for *public* packages, so create an `.npmrc` with a GitHub token that has the `read:packages` scope:
-
-> **Visibility note:** GitHub Packages serves this registry path to non-members only when the package's visibility is **Public**. Until the maintainer sets it public (Org → Packages → `mcp-incidentiq` → Package settings → Change visibility → Public), only IIQ-Community members can install via the registry — everyone else should use **path B** below, which is public and needs no token.
 
 ```ini
 # .npmrc
@@ -207,9 +204,9 @@ git clone https://github.com/IIQ-Community/mcp-incidentiq.git
 cd mcp-incidentiq
 ```
 
-2. Install dependencies:
+2. Install dependencies (exactly as pinned in `package-lock.json`):
 ```bash
-npm install
+npm ci
 ```
 
 3. Configure your environment:
@@ -219,15 +216,25 @@ cp .env.example .env
 
 Edit `.env` with your district's IncidentIQ credentials:
 ```env
-# Your district's IncidentIQ URL (e.g., https://mydistrict.incidentiq.com/api/v1.0)
+# Your district's IncidentIQ URL (https, ending in /api/v1.0)
 IIQ_API_BASE_URL=https://your-district.incidentiq.com/api/v1.0
 
 # API key from IncidentIQ Administration > Developer Tools
 IIQ_API_KEY=your-api-key-here
-
-# Optional: Request timeout in milliseconds (default: 30000)
-IIQ_API_TIMEOUT=30000
 ```
+
+All settings. The server checks them at startup and exits with one `Error:` line naming the setting
+if a value is missing or breaks its rule; values are never printed.
+
+| Variable | Default | Rule |
+|----------|---------|------|
+| `IIQ_API_BASE_URL` | required | `https` URL ending in `/api/v1.0`, with no credentials, query or fragment (`http` only for `localhost`/`127.0.0.1`) |
+| `IIQ_API_KEY` | required | Your IncidentIQ API key; must be a valid HTTP header value (no line breaks) |
+| `IIQ_API_TIMEOUT` | `30000` | Request timeout in milliseconds, a whole number from 1000 to 120000 |
+| `IIQ_TICKET_FILTER_MAX_PAGES` | `5` | Pages `ticket_search` scans when filtering by status, 1 to 50; results past the cap are flagged as truncated |
+| `IIQ_SITE_ID` | unset | Sent as the `SiteId` header, for instances that host more than one site; when set, a non-blank, valid header value |
+| `IIQ_PRODUCT_ID_TICKETS` | unset | Sent as the `ProductId` header on ticket requests; when set, a non-blank, valid header value |
+| `DEBUG_API` | off | Any value except empty, `0` or `false` logs each request's method and redacted path to stderr |
 
 ## Configuration
 
@@ -314,7 +321,7 @@ This will verify:
 
 ```
 # Search and view tickets
-Claude: "Search for all urgent tickets"
+Claude: "Search tickets mentioning 'projector'"
 Claude: "Show me details for ticket 00000000-0000-0000-0000-000000000000"
 Claude: "Get all ticket priorities and statuses"
 
@@ -346,11 +353,11 @@ This MCP server is specifically designed for K-12 educational environments:
 ### Key Use Cases
 
 - **1:1 Device Programs**: Manage student Chromebooks and iPads efficiently
-- **Classroom Support**: Quick ticket creation for classroom technology issues
+- **Classroom Support**: Find and triage classroom technology tickets by status, team, agent or school
 - **Asset Tracking**: Track device assignments to students and staff
 - **Building Management**: Organize support by schools and classrooms
-- **Summer Refresh**: Support device collection and deployment workflows
-- **Parent Communication**: Access parent-visible ticket information
+- **Summer Refresh**: Check device assignments, spares and inventory counts during collection and deployment
+- **Ticket Email History**: Review the emails sent on a ticket
 
 ### FERPA & Privacy Compliance
 
@@ -370,10 +377,17 @@ mcp-incidentiq/
 │   ├── index.ts             # Main MCP server entry point
 │   ├── router.ts            # Registers all tool modules; passes each one the server's API client
 │   ├── api/
-│   │   └── client.ts        # IncidentIQ API client
+│   │   ├── client.ts        # IncidentIQ API client
+│   │   ├── format.ts        # Shared text-rendering rules (omit fields IIQ didn't send)
+│   │   ├── lookups.ts       # Name -> id lookups for id-only filters
+│   │   ├── paging.ts        # $p/$s query paging and list-page formatting
+│   │   ├── path.ts          # Safe URL path segments for user-supplied ids
+│   │   ├── request-guard.ts # Refuses requests known to be wrong before they are sent
+│   │   └── token.ts         # Reads the API key's own user id
 │   ├── tools/               # MCP tool implementations (one module per domain)
 │   │   ├── result.ts        # Shared ToolDefinition/ToolResult types and result helpers
 │   │   ├── tickets.ts       # Ticket management tools
+│   │   ├── ticket-search.ts # ticket_search facet filters
 │   │   ├── assets.ts        # Asset management tools
 │   │   ├── users.ts         # User management tools
 │   │   ├── locations.ts     # Location management tools
@@ -396,9 +410,11 @@ mcp-incidentiq/
 - `npm run dev` - Start development server with hot reload
 - `npm run build` - Build TypeScript to JavaScript
 - `npm run start` - Run production server
+- `npm run inspect` - Run the server from source with `tsx` (no build step)
 - `npm run type-check` - Type check without building
 - `npm run clean` - Clean build directory
 - `npm run test` / `npm run test:unit` - Run the unit test suite
+- `npm run test:watch` - Run tests in watch mode
 - `npm run test:coverage` - Run unit tests with a coverage report
 
 ## API Integration
@@ -407,7 +423,7 @@ mcp-incidentiq/
 
 This MCP server integrates with IncidentIQ's core modules:
 
-- ✅ **IT Help Desk** - Full ticket lifecycle management
+- ✅ **IT Help Desk** - Ticket search, details, status, urgency, sensitivity and assignment changes (tickets are not created or closed)
 - ✅ **Asset Management** - Device tracking and inventory
 - ✅ **User Directory** - Student, staff, and parent lookup
 - ✅ **Locations** - Building and room management
@@ -419,19 +435,18 @@ This MCP server integrates with IncidentIQ's core modules:
 - ✅ **SLAs / Views / Notifications** - Compliance metrics, saved views, and email/notification access
 - ✅ **Analytics** - Asset-verification breakdowns and report catalog
 
-### API Rate Limiting
+### API Usage & Rate Limits
 
-The server implements responsible API usage:
-- Respects IncidentIQ rate limits
-- Implements request timeout handling
-- Provides detailed error messages
-- Logs all API interactions for debugging
+- Every request has a timeout (`IIQ_API_TIMEOUT`, default 30 s).
+- List tools are paged, and status-filtered ticket searches stop after `IIQ_TICKET_FILTER_MAX_PAGES` pages.
+- API errors come back as readable `Error: ...` text instead of crashing the session; details go to stderr.
+- There is no automatic retry or backoff, so large or repeated queries count against your district's API limits.
 
 ## Contributing
 
 We welcome contributions from the K-12 IT community! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
 
-**Governance:** `main` is protected — contributions land via pull requests with 1 approval + Code Owner review, all CI checks passing, conversation resolution, and merge-commit-only. See [Repository Governance](CONTRIBUTING.md#repository-governance) for the full workflow and security settings.
+**Governance:** `main` is protected — contributions land via pull requests with all CI checks passing, conversation resolution, and merge commits only. While the project has a single maintainer, no approval is required; 1 approval + Code Owner review switch on when a second maintainer joins. See [Repository Governance](CONTRIBUTING.md#repository-governance) for the full workflow and security settings.
 
 ### How to Contribute
 
@@ -468,6 +483,20 @@ We welcome contributions from the K-12 IT community! Please see our [Contributin
 - Ensure your API key has appropriate permissions
 - Some operations may require admin privileges
 - Check with your IncidentIQ administrator
+
+**Server exits at startup**
+- The server prints one `Error:` line naming the setting that is missing or invalid, then exits 1
+- Check that value against the settings table under [Quick Start](#quick-start-from-source)
+- `IIQ_API_BASE_URL` has no default: it must point at your own district's `/api/v1.0` URL
+
+**Invalid arguments**
+- `Error: Invalid arguments for <tool>: ...` means a call did not match the tool's input schema, so
+  nothing was sent to IncidentIQ
+- IDs must be GUIDs (for example `0f8fad5b-d9cb-469f-a165-70867728950e`); find them with the list and
+  search tools
+- Booleans and numbers must be JSON booleans and numbers, not strings such as `"false"` or `"20"`
+- Page sizes must be at least 1 (`ticket_search` allows up to 100, `asset_search_advanced` and
+  `user_search_advanced` up to 1000), and page indexes start at 0
 
 ## Support
 

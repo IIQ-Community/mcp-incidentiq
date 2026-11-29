@@ -8,7 +8,8 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import type { ToolDefinition, ToolResult } from './result.js';
+import { recordPath } from './metadata.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { formatListPage, iiqListAll, matchesText, withTruncationNote } from '../api/paging.js';
 import { day } from './purchaseorders.js';
@@ -470,7 +471,7 @@ ID: ${supplier.PartSupplierId}`,
         const from = dayBound('dateFrom', args.dateFrom);
         const to = dayBound('dateTo', args.dateTo);
         const invalid = from.error ?? to.error;
-        if (invalid) return { content: [{ type: 'text', text: invalid }] };
+        if (invalid) return errorResult(invalid);
         const { items, truncated } = await iiqListAll<PurchaseOrder>(client, '/purchaseorders');
         const status = typeof args.status === 'string' ? args.status.trim().toLowerCase() : '';
         const orders = items.filter((order) => {
@@ -555,37 +556,17 @@ ID: ${part.PartId}`,
       }
       
       default:
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Unknown enhanced parts tool "${name}".`,
-          }],
-        };
+        return errorResult(`Error: Unknown enhanced parts tool "${name}".`);
     }
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
       if (name.includes('chromebook') || name.includes('ipad')) {
-        return {
-          content: [{
-            type: 'text',
-            text: 'Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.',
-          }],
-        };
+        return errorResult('Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.');
       }
-      return {
-        content: [{
-          type: 'text',
-          text: 'Part or resource not found.',
-        }],
-      };
+      return notFoundResult('Part or resource not found.', error, recordPath(name, args));
     }
     
-    return {
-      content: [{
-        type: 'text',
-        text: `Error: ${error.message}`,
-      }],
-    };
+    return errorResult(`Error: ${error.message}`);
   }
 }

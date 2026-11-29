@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { handleIssuesTool, issuesTools } from '../../../src/tools/issues';
-import { withClient } from '../../helpers/client';
+import { testClient, withClient } from '../../helpers/client';
 
 /**
  * #98 sweep, issues (I1-I6). Live IIQ (verified 2026-11-07): POST /issues/types pages via $p/$s
@@ -125,6 +125,17 @@ describe('X1 issues_get_site_issues', () => {
     );
   };
   const issue = (id: string) => ({ IssueId: id, Name: `Issue ${id.slice(3)}`, IssueCategoryName: 'Hardware', Scope: 'Site' });
+
+  // Codex review: when every name lookup on the page fails, the rows stay but the call is flagged.
+  it('flags the page when every detail lookup fails, not when only some do', async () => {
+    useSite(() => new HttpResponse(null, { status: 401 }));
+    const all = await handleIssuesTool('issues_get_site_issues', { pageSize: 2 }, testClient());
+    expect(all.isError).toBe(true);
+    expect(all.content[0].text).toContain('Note: 2 of 2 issue names could not be read');
+    useSite((id) => (id === 'iss0' ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ Item: issue(id) })));
+    const some = await handleIssuesTool('issues_get_site_issues', { pageSize: 2 }, testClient());
+    expect(some.isError).toBeUndefined();
+  });
 
   it('pages 25 by default and fetches details for only that page, at most 4 at a time', async () => {
     useSite((id) => HttpResponse.json({ Item: issue(id) }));

@@ -3,7 +3,6 @@ import {
   isValidEmail,
   buildTicketFilters,
   filterByStatusId,
-  resolveMaxPages,
 } from '../../../src/tools/ticket-search';
 import { Ticket } from '../../../src/types/common';
 
@@ -57,22 +56,6 @@ describe('ticket-search pure helpers', () => {
 
     it('returns [] when no item matches', () => {
       expect(filterByStatusId(tickets, new Set(['s9']))).toEqual([]);
-    });
-  });
-
-  describe('resolveMaxPages', () => {
-    it('defaults to 5 for missing, non-numeric, zero, negative, or Infinity', () => {
-      expect(resolveMaxPages(undefined)).toBe(5);
-      expect(resolveMaxPages('0')).toBe(5);
-      expect(resolveMaxPages('-1')).toBe(5);
-      expect(resolveMaxPages('abc')).toBe(5);
-      expect(resolveMaxPages('Infinity')).toBe(5);
-    });
-
-    it('clamps to 50 max and passes through valid in-range values', () => {
-      expect(resolveMaxPages('1000000')).toBe(50);
-      expect(resolveMaxPages('10')).toBe(10);
-      expect(resolveMaxPages('1')).toBe(1);
     });
   });
 });
