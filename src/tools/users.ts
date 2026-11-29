@@ -8,7 +8,7 @@
  */
 
 import { IncidentIQClient } from '../api/client.js';
-import { errorResult, type ToolDefinition, type ToolResult } from './result.js';
+import { errorResult, notFoundResult, type ToolDefinition, type ToolResult } from './result.js';
 import { pathSegment } from '../api/path.js';
 import { ROLES, resolveIds } from '../api/lookups.js';
 import {
@@ -760,12 +760,7 @@ ${userList}`,
         };
       }
       if (name.includes('get_details') || name.includes('by_location')) {
-        return {
-          content: [{
-            type: 'text',
-            text: 'User or resource not found.',
-          }],
-        };
+        return notFoundResult('User or resource not found.', error);
       }
     }
     

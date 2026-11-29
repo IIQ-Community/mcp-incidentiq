@@ -30,14 +30,17 @@ export function textResult(body: string): ToolResult {
   return { content: [{ type: 'text', text: body }] };
 }
 
+const GUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * A 404 answer. It means "no such record" only when the call named a record (an `...Id`/`...Ids` argument); on a
- * collection request it means the endpoint is unavailable, which is a failed call (Codex review).
+ * A 404 answer, classified by the request that failed: it means "no such record" only when that request's path
+ * ends in a record ID (GET /custom-fields/{id}). A 404 on a collection or follow-up request (GET /parts?..., POST
+ * /assets, GET /custom-fields/types) means the endpoint is unavailable, which is a failed call (Codex review).
  */
-export function notFoundResult(body: string, args: unknown): ToolResult {
-  const namesRecord = typeof args === 'object' && args !== null
-    && Object.entries(args).some(([key, value]) => /Ids?$/.test(key) && value !== undefined && value !== '');
-  return namesRecord ? textResult(body) : errorResult(body);
+export function notFoundResult(body: string, error: unknown): ToolResult {
+  const url = (error as { config?: { url?: unknown } } | undefined)?.config?.url;
+  const last = typeof url === 'string' ? decodeURIComponent(url.split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '') : '';
+  return GUID_SEGMENT.test(last) ? textResult(body) : errorResult(body);
 }
 
 /** One text block as a failed MCP call (`isError: true`); the text is shown to the client unchanged. */

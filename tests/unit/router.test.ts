@@ -367,11 +367,17 @@ describe('isError', () => {
 
   // Lookups by tag or serial name one asset, and IIQ answers 404 for an asset with no spares (verified
   // 2026-11-07): a 404 there is a "none" answer, not a failed call.
+  const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const NONE_ON_404 = new Set(['asset_find_by_tag', 'asset_search_by_tag', 'asset_find_by_serial', 'asset_search_by_serial', 'asset_get_spares']);
 
   it.each([500, 404, 401])('flags every failed IIQ answer for every tool when IIQ answers %s', async (status) => {
     let requests = 0;
-    server.use(http.all(`${BASE}/*`, () => { requests++; return HttpResponse.json({ Message: 'nope' }, { status }); }));
+    let lastPath = '';
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      requests++;
+      lastPath = new URL(request.url).pathname;
+      return HttpResponse.json({ Message: 'nope' }, { status });
+    }));
     const wrong: string[] = [];
     const noRequest: string[] = [];
     let failures = 0;
@@ -385,8 +391,8 @@ describe('isError', () => {
       if (requests === before && tool.name !== 'user_get_current') noRequest.push(tool.name);
       // Codex review: the flag is asserted directly, not derived from the text. Every failed IIQ answer is a
       // failed call, except a 404 for a call that names one record by ID, which is a "not found" answer.
-      const args = argsFor(tool);
-      const namesRecord = Object.keys(args).some((key) => /Ids?$/.test(key)) || NONE_ON_404.has(tool.name);
+      // A clean 404 answer is allowed only when the failed request targeted one record (its path ends in an ID).
+      const namesRecord = GUID_RE.test(lastPath.split('/').pop() ?? '') || NONE_ON_404.has(tool.name);
       const mustFail = tool.name !== 'user_get_current' && (status !== 404 || !namesRecord);
       if (result.isError === true) failures++;
       if (mustFail ? result.isError !== true : result.isError === true && !FAILURE_TEXT.test(text)) {
@@ -397,6 +403,27 @@ describe('isError', () => {
     expect(wrong).toEqual([]);
     expect(noRequest).toEqual([]);
     expect(failures).toBeGreaterThan(50);
+  });
+
+  // Codex review: a 404 is classified by the request that failed, not by the arguments.
+  it.each([
+    ['parts_search with a supplier filter (GET /parts)', 'parts_search', { supplierId: GUID }, () => true],
+    ['location_get_assets (POST /assets)', 'location_get_assets', { locationId: GUID }, () => true],
+    ['customfield_get_ticket_values when only the follow-up types request fails', 'customfield_get_ticket_values',
+      { ticketId: GUID }, (path: string) => path.endsWith('/custom-fields/types')],
+  ])('flags a 404 on %s', async (_label, name, args, fails) => {
+    server.use(http.all(`${BASE}/*`, ({ request }) => {
+      const path = new URL(request.url).pathname;
+      return fails(path) ? HttpResponse.json({ Message: 'nope' }, { status: 404 }) : HttpResponse.json({ Items: [{ CustomFieldId: GUID, CustomFieldTypeId: GUID, Value: 'x' }], ItemCount: 1 });
+    }));
+    const result = await router.callTool(name, args);
+    expect(result.isError, result.content[0].text).toBe(true);
+  });
+
+  it('keeps a 404 on a one-record request a clean "not found" answer', async () => {
+    server.use(http.all(`${BASE}/*`, () => HttpResponse.json({ Message: 'nope' }, { status: 404 })));
+    const result = await router.callTool('customfield_get_details', { fieldId: GUID });
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Custom field or resource not found.' }] });
   });
 
   it('flags a failed test_connection and not a successful one', async () => {

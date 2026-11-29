@@ -660,7 +660,7 @@ Required: ${field.IsRequired ? 'Yes' : 'No'}${field.Description ? `\nDescription
       if (name.includes('student')) {
         return errorResult('This K-12 specific endpoint may not be available. Try using customfield_search with appropriate filters instead.');
       }
-      return notFoundResult('Custom field or resource not found.', args);
+      return notFoundResult('Custom field or resource not found.', error);
     }
     
     return errorResult(`Error: ${error.message}`);

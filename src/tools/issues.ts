@@ -417,7 +417,7 @@ ID: ${type.IssueTypeId}`,
       if (name.includes('classroom') || name.includes('student')) {
         return errorResult('This K-12 specific endpoint may not be available. Try using issues_search_types with appropriate filters instead.');
       }
-      return notFoundResult('Issue or resource not found.', args);
+      return notFoundResult('Issue or resource not found.', error);
     }
     
     return errorResult(`Error: ${error.message}`);

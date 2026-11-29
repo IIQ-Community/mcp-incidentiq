@@ -563,7 +563,7 @@ ID: ${part.PartId}`,
       if (name.includes('chromebook') || name.includes('ipad')) {
         return errorResult('Device-specific endpoint may not be available. Try using parts_search with deviceType filter instead.');
       }
-      return notFoundResult('Part or resource not found.', args);
+      return notFoundResult('Part or resource not found.', error);
     }
     
     return errorResult(`Error: ${error.message}`);

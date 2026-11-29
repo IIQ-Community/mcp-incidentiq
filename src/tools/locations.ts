@@ -585,7 +585,7 @@ ID: ${location.LocationId}`,
   } catch (error: any) {
     // Handle 404s specially
     if (error.response?.status === 404) {
-      return notFoundResult('Location or resource not found.', args);
+      return notFoundResult('Location or resource not found.', error);
     }
     
     return errorResult(`Error: ${error.message}`);
