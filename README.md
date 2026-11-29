@@ -216,22 +216,25 @@ cp .env.example .env
 
 Edit `.env` with your district's IncidentIQ credentials:
 ```env
-# Your district's IncidentIQ URL (e.g., https://mydistrict.incidentiq.com/api/v1.0)
+# Your district's IncidentIQ URL (https, ending in /api/v1.0)
 IIQ_API_BASE_URL=https://your-district.incidentiq.com/api/v1.0
 
 # API key from IncidentIQ Administration > Developer Tools
 IIQ_API_KEY=your-api-key-here
-
-# Optional: Request timeout in milliseconds (default: 30000)
-IIQ_API_TIMEOUT=30000
 ```
 
-Other optional settings:
+All settings. The server checks them at startup and exits with one `Error:` line naming the setting
+if a value is missing or breaks its rule; values are never printed.
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `IIQ_TICKET_FILTER_MAX_PAGES` | `5` | Pages `ticket_search` scans when filtering by status (1-50); results past the cap are flagged as truncated |
-| `IIQ_SITE_ID` | unset | Sent as the `SiteId` header, for instances that host more than one site |
+| Variable | Default | Rule |
+|----------|---------|------|
+| `IIQ_API_BASE_URL` | required | `https` URL ending in `/api/v1.0`, with no credentials, query or fragment (`http` only for `localhost`/`127.0.0.1`) |
+| `IIQ_API_KEY` | required | Your IncidentIQ API key; must be a valid HTTP header value (no line breaks) |
+| `IIQ_API_TIMEOUT` | `30000` | Request timeout in milliseconds, a whole number from 1000 to 120000 |
+| `IIQ_TICKET_FILTER_MAX_PAGES` | `5` | Pages `ticket_search` scans when filtering by status, 1 to 50; results past the cap are flagged as truncated |
+| `IIQ_SITE_ID` | unset | Sent as the `SiteId` header, for instances that host more than one site; a valid header value |
+| `IIQ_PRODUCT_ID_TICKETS` | unset | Sent as the `ProductId` header on ticket requests; a valid header value |
+| `DEBUG_API` | off | Any value except empty, `0` or `false` logs each request's method and redacted path to stderr |
 
 ## Configuration
 
@@ -480,6 +483,19 @@ We welcome contributions from the K-12 IT community! Please see our [Contributin
 - Ensure your API key has appropriate permissions
 - Some operations may require admin privileges
 - Check with your IncidentIQ administrator
+
+**Server exits at startup**
+- The server prints one `Error:` line naming the setting that is missing or invalid, then exits 1
+- Check that value against the settings table under [Quick Start](#quick-start-from-source)
+- `IIQ_API_BASE_URL` has no default: it must point at your own district's `/api/v1.0` URL
+
+**Invalid arguments**
+- `Error: Invalid arguments for <tool>: ...` means a call did not match the tool's input schema, so
+  nothing was sent to IncidentIQ
+- IDs must be GUIDs (for example `0f8fad5b-d9cb-469f-a165-70867728950e`); find them with the list and
+  search tools
+- Booleans and numbers must be JSON booleans and numbers, not strings such as `"false"` or `"20"`
+- Page sizes must be at least 1 (`ticket_search` allows up to 100), and page indexes start at 0
 
 ## Support
 
