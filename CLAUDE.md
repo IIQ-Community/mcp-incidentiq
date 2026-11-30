@@ -8,43 +8,23 @@ This project creates a functional MCP (Model Context Protocol) server for Incide
 
 ## Current State
 
-**🎉 PRODUCTION READY**: UAT successfully completed against a production K-12 school district instance. The project has been validated in production and is approved for deployment. Successfully pushed to GitHub (IIQ-Community/mcp-incidentiq).
+A TypeScript MCP server, run over stdio, that lets AI assistants read and act on a district's IncidentIQ instance through the IncidentIQ v1.0 API.
 
 ### Core Implementation
-- **109 MCP Tools**: Every advertised tool has a handler; tools IncidentIQ cannot back are not advertised (issues #98, #112, #118)
+- **Tools**: README's **Available MCP Tools** lists them all (a test keeps it equal to the router). Every advertised tool has a handler; tools IncidentIQ cannot back are not advertised (issues #98, #112, #118)
 - **13 Domain Modules**: Tickets, Users, Assets, Locations, Teams, Parts, Purchase Orders, Issues, Custom Fields, SLAs, Views, Notifications, Analytics
 - **Strongly Typed**: Complete TypeScript interfaces for all IncidentIQ API entities
 - **Error Handling**: Robust error handling with user-friendly messages
 - **Authentication**: JWT Bearer token authentication with secure API key management
 - **Pagination & Filtering**: Full support for search operations with filtering and pagination
-- **Comprehensive API Analysis**: All modules analyzed with 153+ validated endpoints
 
 ### Testing Framework (Vitest + MSW)
 - **Unit Tests**: Comprehensive unit tests for API client and tool handlers
-- **E2E Tests**: MCP test client for end-to-end testing (currently disabled due to ES module issues)
+- **E2E Tests**: an MCP test client in `tests/e2e/`, outside the default run (`vitest.config.mts` include)
 - **Mock Service Worker**: Realistic API mocking with K-12 specific test data
-- **Test Coverage**: 975 unit tests (Vitest, v8 coverage over all of `src`; gates statements ≥ 95 %, branches ≥ 87 %, functions ≥ 95 %, lines ≥ 95 %)
+- **Test Coverage**: v8 coverage over all of `src`; coverage gates: see `vitest.config.mts`
 - **K-12 Test Data**: Authentic educational scenarios with Chromebooks, student accounts, and classroom support
-- **Package Manager**: npm (`package-lock.json`); Node ≥ 22 (CI and release run Node 24)
-
-### ✅ UAT Results
-- **Production Testing**: Successfully tested against a large production K-12 district instance
-- **Authentication**: ✅ All authentication issues resolved
-- **Data Access**: ✅ Successfully retrieving real production data
-- **Performance**: Handles large production datasets without issues
-- **Teams**: Multiple support teams with full IT agent rosters accessible
-- **Locations**: All district locations including schools accessible
-- **Minor Issues**: Fields IIQ does not send were removed from tool output in #98 (previously shown as "undefined")
-- **Missing Tools**: resolved in #98: every advertised tool has a handler; tools IIQ cannot back are no longer advertised
-
-### CI/CD Status (2025-01-09)
-- **✅ Type Checking**: Passing
-- **✅ Build Process**: Passing  
-- **✅ Unit Tests**: 104/119 tests passing (15 E2E tests skipped, 0 failures)
-- **✅ Code Coverage**: 22.57% statements (thresholds adjusted to match)
-- **Coverage Thresholds**: Adjusted to 22% statements, 20% branches, 29% functions, 23% lines
-- **Latest Commit**: `204e74a` - Added 140+ MCP tools and fixed all test failures
-- **GitHub Status**: Successfully pushed to IIQ-Community/mcp-incidentiq
+- **Package Manager**: npm (`package-lock.json`); Node ≥ 22 (`engines`); the CI and release workflows set the Node versions they test and release on
 
 ### API Documentation
 The `context/iiq-api/` directory contains 13 Swagger/OpenAPI 2.0 specification files documenting the complete IncidentIQ API surface, covering all six core modules:
@@ -243,64 +223,6 @@ Every module in `src/tools/` (13 domains) follows one contract (#116):
 - **Example Servers**: [github.com/modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers)
 - **Best Practices**: Follow patterns from established MCP servers like filesystem, github, or slack servers
 
-## Modular Validation System (2025-01-08)
-
-The project includes a comprehensive modular validation system for testing IncidentIQ API endpoints:
-
-### Architecture
-- **validation-base.ts**: Shared functionality for all validators with PowerShell headers
-- **Module validators**: Individual scripts for each API module
-- **validate-all.ts**: Master orchestration script
-- **PowerShell alignment**: All validators now use production-tested patterns from a PowerShell module
-
-### PowerShell Module Integration
-The validators have been aligned with production PowerShell module patterns:
-- **Query Parameters**: GET endpoints use `$p`, `$s`, `$d` for pagination
-- **Headers**: `Client: WebBrowser`, a browser User-Agent and `Pragma: no-cache` came from IIQ's browser API and are **not required** on `/api/v1.0` (verified 2026-11-24: same rows with `WebBrowser`, `ApiClient` or no `Client` header). Never call `/services/*` (it returns 405 to API clients) and never send `FilterByProduct: false` (it widens a search to every IIQ product); the client refuses both.
-- **POST Payloads**: Include `OnlyShowDeleted` and `FilterByViewPermission` fields
-- **100% Success Rate**: PowerShell patterns work perfectly with 1-second delays
-
-### Usage
-```bash
-# Run all modules (including PowerShell)
-npx tsx context/scripts/modular/validate-all.ts
-
-# Run specific modules
-npx tsx context/scripts/modular/validate-all.ts tickets users teams parts
-
-# Run with custom delay (1 second recommended)
-API_DELAY_MS=1000 npx tsx context/scripts/modular/validate-all.ts
-
-# Run individual module
-npx tsx context/scripts/validate-tickets-endpoints.ts
-```
-
-### GUID Discovery
-```bash
-# Automatically discover and populate GUIDs
-npx tsx context/scripts/discover-guids.ts
-
-# Creates context/config/test-guids.env with discovered GUIDs
-# All GUIDs are optional - only configure what you need
-```
-
-### Available Validators
-- **Tickets**: 24 endpoints (wizards, search, configuration)
-- **Users**: 18 endpoints (students, staff, parents, agents)
-- **Assets**: 25 endpoints (Chromebooks, iPads, devices)
-- **Locations**: 27 endpoints (schools, rooms, hierarchy)
-- **Teams**: 9 endpoints (support teams, members, assignments)
-- **Parts**: 17 endpoints (inventory, suppliers, stock tracking)
-- **Purchase Orders**: 17 endpoints (POs, approvals, line items)
-- **Issues**: 18 endpoints (issue types, categories, workflows)
-- **Custom Fields**: 23 endpoints (field definitions for all entities)
-
-### Configuration
-- Uses `test-guids.env` for optional GUID configuration
-- **Rate Limiting**: 1-second delays recommended (10-second delays cause timeouts)
-- Generates reports in `context/validation-results/`
-- PowerShell patterns documented in `context/POWERSHELL_ALIGNMENT.md`
-
 ## API Integration Notes
 
 - **Base URL**: District-specific (e.g., `https://[district].incidentiq.com/api/v1.0`)
@@ -309,3 +231,5 @@ npx tsx context/scripts/discover-guids.ts
 - **Authentication**: API key-based (obtained from district IncidentIQ administrator)
 - **Compliance**: Consider FERPA/COPPA requirements when handling student data
 - **Rate Limiting**: Be mindful of API limits to avoid disrupting district operations
+- **Headers**: `Client: WebBrowser`, a browser User-Agent and `Pragma: no-cache` are **not required** on `/api/v1.0` (verified 2026-11-24: same rows with `WebBrowser`, `ApiClient` or no `Client` header)
+- **Never call `/services/*`** (it returns 405 to API clients) and **never send `FilterByProduct: false`** (it widens a search to every IIQ product); the client refuses both

@@ -43,25 +43,27 @@ Token-free alternative: download `iiq-community-mcp-incidentiq-<version>.tgz` fr
 
 ## Step 2: Configure Your API Credentials
 
-1. Create a `.env` file in the project directory:
+**For Claude Desktop (either install option), put every setting in the `env` object of the Claude Desktop configuration in Step 3.** Claude Desktop starts the server from a working directory you don't choose, so it never reads a project `.env` file.
+
+A `.env` file is read only when you start the server yourself, in a terminal, from the project directory (for example `npm run dev` or `npm start` in a clone):
 
 ```bash
 cp .env.example .env
 ```
 
-2. Edit the `.env` file with your district's credentials:
-
 ```env
-# Your district's IncidentIQ URL
+# Your district's IncidentIQ URL (https, ending in /api/v1.0)
 IIQ_API_BASE_URL=https://your-district.incidentiq.com/api/v1.0
 
-# Your API key from IncidentIQ admin panel
+# Your API key from IncidentIQ Administration > Developer Tools
 IIQ_API_KEY=your-jwt-token-here
 
 # Optional settings
 IIQ_API_TIMEOUT=30000
-IIQ_DEBUG_MODE=false
+DEBUG_API=false
 ```
+
+The README's settings table lists every setting and its rule.
 
 ## Step 3: Configure Claude Desktop
 
@@ -78,12 +80,15 @@ If you installed globally with `npm install -g @iiq-community/mcp-incidentiq` (a
       "command": "mcp-incidentiq",
       "env": {
         "IIQ_API_BASE_URL": "https://your-district.incidentiq.com/api/v1.0",
-        "IIQ_API_KEY": "your-jwt-token-here"
+        "IIQ_API_KEY": "your-jwt-token-here",
+        "IIQ_API_TIMEOUT": "30000"
       }
     }
   }
 }
 ```
+
+`IIQ_API_TIMEOUT` is optional; add any other optional setting to the same `env` object, under every configuration below.
 
 > Prefer not to install globally? Use `"command": "npx"` with `"args": ["@iiq-community/mcp-incidentiq"]` (requires the same `.npmrc`). If you installed the **release tarball** globally (`npm install -g ./iiq-community-mcp-incidentiq-<version>.tgz`), the `mcp-incidentiq` binary is likewise on `PATH`, so this same config applies.
 
@@ -164,69 +169,40 @@ Claude should respond with available tools and confirm the connection to your di
 
 ## Step 5: Using the MCP Server
 
-Once connected, you can ask Claude to perform various IncidentIQ operations:
+Once connected, ask Claude in plain language. The server reads tickets, assets, users, locations, teams, parts, purchase orders, custom fields, SLAs, views, notifications and analytics. It changes IncidentIQ data only through a small set of ticket actions (status, urgency, sensitivity, confirm, cancel, unassign, mark as duplicate) and marking notifications read. Claude Desktop asks before running a tool that changes data.
 
-### Example Commands
+### Example Prompts
 
-#### Ticket Management
+#### Tickets
 ```
-"Show me all open IT tickets"
-"Create a ticket for a broken Chromebook in room 204"
-"Update ticket #12345 with a note about ordering replacement parts"
-"Close ticket #12345 with resolution 'Replaced device'"
-```
-
-#### Asset Management
-```
-"Find all Chromebooks assigned to the high school"
-"Look up asset with tag CHR-2024-001"
-"Show me devices that need warranty renewal"
-"How many iPads do we have in inventory?"
+"Show me the open IT tickets assigned to the Help Desk team"
+"Find the ticket about the broken projector in room 204 and show its details"
+"Set that ticket's urgency to high"
 ```
 
-#### User Management
+#### Assets
 ```
-"Find all IT support agents"
-"Look up user Jane User"
-"Show me all users at Lincoln Elementary"
+"Look up the asset with tag CHR-2024-001"
+"Find the device with serial number 5CD1234XYZ"
+"How many assets do we have, grouped by status?"
 ```
 
-#### Location Management
+#### Users
+```
+"List the IT support agents"
+"Find the user Jane User"
+"Which devices are assigned to Jane User?"
+```
+
+#### Locations
 ```
 "List all district buildings"
-"Show me all rooms in the main campus"
-"Find computer labs at the high school"
+"Show me the rooms at the high school"
 ```
 
 ## Available MCP Tools
 
-The following tools are available through Claude:
-
-### Ticket Tools
-- `ticket_search` - Search and filter tickets
-- `ticket_create` - Create new support tickets
-- `ticket_get` - Get ticket details
-- `ticket_update` - Update ticket information
-- `ticket_close` - Close resolved tickets
-- `ticket_get_statuses` - List ticket statuses
-- `ticket_get_categories` - List ticket categories
-- `ticket_get_priorities` - List priority levels
-
-### Asset Tools
-- `asset_search` - Search IT assets
-- `asset_get` - Get asset details
-- `asset_get_by_tag` - Find asset by tag number
-- `asset_get_counts` - Get inventory counts
-
-### User Tools
-- `user_search` - Search for users
-- `user_get` - Get user details
-- `user_get_agents` - List IT agents
-
-### Location Tools
-- `location_list_all` - List all locations
-- `location_search` - Search locations
-- `location_get` - Get location details
+The full list of tools, with what each one does, is in the README's [Available MCP Tools](https://github.com/IIQ-Community/mcp-incidentiq#available-mcp-tools).
 
 ## Troubleshooting
 
@@ -234,22 +210,18 @@ The following tools are available through Claude:
 
 If Claude cannot connect to IncidentIQ:
 
-1. **Verify API credentials** in your `.env` file
+1. **Verify API credentials** in the `env` object of your Claude Desktop configuration (or in `.env`, if you start the server yourself in a terminal)
 2. **Check the API URL** format: `https://district.incidentiq.com/api/v1.0`
-3. **Ensure API key** has proper permissions (read/write for desired operations)
-4. **Test manually** using the validation script:
-
-```bash
-npm run validate
-```
+3. **Ensure the API key** belongs to an IncidentIQ account with access to the data you want
+4. **Test the connection:** ask Claude to run the `test_connection` tool. It reports whether the server reached IncidentIQ and whether the key was accepted.
 
 ### Permission Errors
 
 If you receive 401 or 403 errors:
 
 1. Verify your API key is valid and not expired
-2. Check with your IncidentIQ administrator for proper permissions
-3. Ensure the API key has access to the modules you're trying to use
+2. Check with your IncidentIQ administrator that the key's account has the permissions you need
+3. Remember that the server can see and change only what that key's IncidentIQ account can
 
 ### Empty Results
 
@@ -263,26 +235,20 @@ If searches return no results:
 ## Security Best Practices
 
 1. **Never share your API key** - Keep it secure and private
-2. **Use read-only keys** for querying operations when possible
+2. **Use a key whose account has the least access** the work needs
 3. **Rotate keys regularly** according to your district's security policy
 4. **Monitor API usage** through IncidentIQ's admin panel
-5. **Restrict permissions** to only necessary operations
-6. **Store credentials securely** - Never commit them to version control
+5. **Store credentials securely** - Never commit them to version control
 
 ## Getting Your API Key
 
 To obtain an API key from IncidentIQ:
 
 1. Log into your district's IncidentIQ instance as an administrator
-2. Navigate to **Administration** > **Developer tools**
-3. Click **Generate API Key** or **Create New Token**
-4. Set appropriate permissions for the key:
-   - IT Help Desk (for ticket operations)
-   - Asset Management (for device tracking)
-   - User Management (for user lookups)
-   - Facilities (if using location features)
-5. Copy the JWT token and store it securely
-6. Note your district's base URL (format: `https://[district].incidentiq.com`)
+2. Navigate to **Administration** > **Developer Tools**
+3. Generate or copy an API key (a JWT token). The key carries the permissions of the IncidentIQ account that created it.
+4. Copy the JWT token and store it securely
+5. Note your district's API base URL: `https://[district].incidentiq.com/api/v1.0` (https, ending in `/api/v1.0`)
 
 ## Support and Resources
 
@@ -293,8 +259,8 @@ To obtain an API key from IncidentIQ:
 
 ## Contributing
 
-This is a community project for K-12 districts. Contributions are welcome! Please see our [Contributing Guide](../CONTRIBUTING.md) for details.
+This is a community project for K-12 districts. Contributions are welcome! Please see our [Contributing Guide](https://github.com/IIQ-Community/mcp-incidentiq/blob/main/CONTRIBUTING.md) for details.
 
 ## License
 
-MIT License - See [LICENSE](../LICENSE) for details.
+MIT License - See [LICENSE](https://github.com/IIQ-Community/mcp-incidentiq/blob/main/LICENSE) for details.

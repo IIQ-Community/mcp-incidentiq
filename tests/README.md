@@ -1,219 +1,51 @@
-# IncidentIQ MCP Server Test Suite
+# Tests
 
-## Overview
+The suite runs on [Vitest](https://vitest.dev). Every request a test makes is answered by
+[MSW](https://mswjs.io) (Mock Service Worker); no test talks to a real IncidentIQ instance.
 
-This test suite provides comprehensive testing for the IncidentIQ MCP Server using Jest and Mock Service Worker (MSW) for API mocking.
+## Layout
 
-## Test Structure
+| Path | What it holds |
+| --- | --- |
+| `setup.ts` | Runs before every test file: sets a test base URL and key, and silences `console.error` unless `DEBUG_TESTS` is set |
+| `tsconfig.json` | Type-checking settings for the tests (`npm run type-check` covers them) |
+| `unit/api/` | The HTTP client: requests, request guards, paging, formatting and logging |
+| `unit/tools/` | Each tool module's handlers, through MSW |
+| `unit/scripts/` | The repository scripts the release uses |
+| `unit/__snapshots__/` | Golden output snapshots (see below) |
+| `unit/*.test.ts` | Whole-server checks: the router, settings, stdio, the tool module standard, MSW guards and the docs guard |
+| `helpers/client.ts` | `testClient()` and `withClient(handler)` |
+| `mocks/` | The shared MSW server (`server.ts`) and an MCP SDK stub |
+| `fixtures/` | K-12 sample API responses used by the mocks |
+| `e2e/` | An end-to-end MCP client test. It is outside the default run: `vitest.config.mts` includes only `tests/unit/**/*.test.ts` |
 
-```
-tests/
-├── unit/                 # Unit tests for individual components
-│   ├── api/             # API client tests
-│   │   └── client.test.ts
-│   └── tools/           # Tool handler tests
-│       ├── tickets.test.ts
-│       └── assets.test.ts
-├── e2e/                 # End-to-end MCP protocol tests
-│   ├── mcp-client.ts    # Test client implementation
-│   └── mcp-server.test.ts
-├── mocks/               # MSW mock server configuration
-│   └── server.ts
-├── fixtures/            # Test data fixtures
-│   └── api-responses.ts
-├── helpers/             # Test utilities
-│   └── client.ts
-└── setup.ts             # Jest setup file
-```
+## Commands
 
-## Running Tests
+- `npm test` - run the whole suite once
+- `npm run test:watch` - re-run tests as files change
+- `npm run test:coverage` - run with coverage; the gates are set in `vitest.config.mts`
+- `npx vitest run <file>` - run one file, for example `npx vitest run tests/unit/tools/assets.test.ts`
 
-### All Tests
-```bash
-yarn test              # Run all tests
-yarn test:watch        # Run tests in watch mode
-yarn test:coverage     # Run tests with coverage report
-```
+## Writing a tool test
 
-### Unit Tests Only
-```bash
-yarn test:unit         # Run unit tests only
-```
+A tool handler takes its client as an argument; the router builds one and passes it in. A test does the
+same: pass `testClient()` to the handler, or wrap the handler with `withClient(handler)` to call it as
+`(name, args)`.
 
-### End-to-End Tests
-```bash
-yarn test:e2e          # Build and run e2e tests
-```
+Answer the handler's requests with MSW: start `server` from `mocks/server.ts` with
+`server.listen({ onUnhandledFrame: 'error' })`, and add per-test handlers with `server.use(...)`. The
+`'error'` setting makes a request no handler answers fail the test instead of reaching the network;
+`unit/msw-guard.test.ts` checks every test server uses it.
 
-### Full Test Suite
-```bash
-yarn test:all          # Run unit tests then e2e tests
-```
+## Golden output
 
-## Test Coverage
+`unit/golden-output.test.ts` records every tool's text output and the requests it sends as snapshots in
+`unit/__snapshots__/`. When you change a tool's output on purpose, update them with
+`npx vitest run -u tests/unit/golden-output.test.ts` and review the snapshot diff in your pull request.
 
-The test suite covers:
+## Docs guard
 
-### Unit Tests
-- **API Client** (✅ 100% coverage)
-  - Connection testing
-  - Ticket operations (search, create, update, close)
-  - User operations (search, get details, list agents)
-  - Asset operations (search, get by tag, inventory counts)
-  - Location operations (list all, search, get details)
-
-- **Tool Handlers** (✅ 100% coverage)
-  - Ticket tools (8 tools tested)
-  - Asset tools (4 tools tested)
-  - User tools (3 tools tested)
-  - Location tools (3 tools tested)
-  - Error handling for all tools
-
-### End-to-End Tests
-- MCP server connection
-- Tool discovery and listing
-- Tool execution via MCP protocol
-- Error handling for invalid tools
-
-## Mock API Server
-
-The test suite uses MSW (Mock Service Worker) to intercept HTTP requests and provide mock responses. This ensures:
-- Tests run independently of the actual IncidentIQ API
-- Consistent test data across runs
-- Fast test execution
-- No API rate limiting issues
-
-### Mock Data
-
-Test fixtures provide realistic K-12 data:
-- **Tickets**: IT support tickets for Chromebook issues, WiFi problems
-- **Users**: Teachers, students, IT agents, librarians
-- **Assets**: Chromebooks, iPads, desktops with realistic asset tags
-- **Locations**: School buildings, classrooms, offices, library
-
-## Writing New Tests
-
-### Adding a Unit Test
-
-```typescript
-import { handleToolName } from '../../../src/tools/toolname';
-import { server } from '../../mocks/server';
-
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
-
-describe('Tool Name', () => {
-  it('should do something', async () => {
-    const result = await handleToolName('action', { param: 'value' });
-    expect(result.content[0].text).toContain('Expected text');
-  });
-});
-```
-
-### Adding Mock API Endpoints
-
-Edit `tests/mocks/server.ts` to add new endpoints:
-
-```typescript
-http.get('https://test.incidentiq.com/api/v1.0/endpoint', () => {
-  return HttpResponse.json({
-    Success: true,
-    Data: mockData,
-  });
-}),
-```
-
-### Adding Test Fixtures
-
-Edit `tests/fixtures/api-responses.ts` to add test data:
-
-```typescript
-export const mockNewData: IIQType[] = [
-  {
-    Id: 'test-1',
-    Name: 'Test Item',
-    // ... other properties
-  }
-];
-```
-
-## Debugging Tests
-
-### Run with Debugging Output
-```bash
-DEBUG_TESTS=1 yarn test
-```
-
-### Run Specific Test File
-```bash
-yarn test tests/unit/api/client.test.ts
-```
-
-### Run Tests Matching Pattern
-```bash
-yarn test --testNamePattern="should create a ticket"
-```
-
-### Check for Open Handles
-```bash
-yarn test --detectOpenHandles
-```
-
-## CI/CD Integration
-
-The test suite is designed to run in CI/CD pipelines:
-
-```yaml
-# Example GitHub Actions workflow
-- name: Install dependencies
-  run: yarn install
-  
-- name: Build project
-  run: yarn build
-  
-- name: Run tests
-  run: yarn test:all
-  
-- name: Upload coverage
-  run: yarn test:coverage
-```
-
-## Best Practices
-
-1. **Always mock external dependencies** - Use MSW for API calls
-2. **Use realistic test data** - Reference actual K-12 scenarios
-3. **Test error conditions** - Include tests for failures and edge cases
-4. **Keep tests focused** - One test should verify one behavior
-5. **Use descriptive test names** - Should read like documentation
-6. **Clean up after tests** - Reset handlers and close connections
-
-## Troubleshooting
-
-### Tests Failing with TypeScript Errors
-- Check `tsconfig.test.json` configuration
-- Ensure all type definitions are properly imported
-
-### MSW Not Intercepting Requests
-- Verify the request URL matches the handler
-- Check that `server.listen({ onUnhandledFrame: 'error' })` is called in `beforeAll`
-
-### E2E Tests Failing
-- Ensure the project is built: `yarn build`
-- Check that `dist/index.js` exists
-- Verify environment variables are set correctly
-
-### Memory Leaks or Open Handles
-- Ensure all clients are properly disconnected
-- Use `server.close()` in `afterAll`
-- Check for unresolved promises
-
-## Test Results Summary
-
-Current test status:
-- **Total Test Suites**: 4
-- **Total Tests**: 54
-- **Passing Tests**: 47
-- **Coverage**: ~85%
-
-The test suite ensures the MCP server works correctly with mocked IncidentIQ API responses, validating all core functionality for K-12 IT support operations.
+`unit/docs-consistency.test.ts` fails when the documentation names something that does not exist: a tool,
+an `npm run` script, a setting, a repository file or a `#heading` link. It also checks that README's
+**Available MCP Tools** list matches the router exactly. A backticked snake_case term that is not a tool
+name must be reworded, or added to `NOT_TOOLS` in that file with a comment saying what it is.

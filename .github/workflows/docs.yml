@@ -1,7 +1,13 @@
 name: Documentation
 
-# Build the Zensical docs site and deploy it to GitHub Pages (source = GitHub Actions).
-# Pages must already be enabled in Actions-source mode (scripts/setup-github-governance.sh does this).
+# Build the Zensical docs site on every docs PR and on main; deploy it to GitHub Pages (source = GitHub
+# Actions) from main only. Pages must already be enabled in Actions-source mode
+# (scripts/setup-github-governance.sh does this).
+#
+# The build fails a PR whose site would be wrong: scripts/check-docs-site.py checks the config before the
+# build (link validation on, docs/ -> site/, only branding Markdown excluded) and re-proves that the pinned
+# Zensical's --strict still fails on broken links; --strict fails on a missing page or anchor; and the
+# inventory check refuses to upload any page that is not in the nav.
 on:
   push:
     branches: [main]
@@ -9,26 +15,35 @@ on:
       - 'docs/**'
       - 'zensical.toml'
       - '.github/workflows/docs.yml'
+      - '.github/requirements/docs.txt'
+      - '.github/requirements/docs.in'
+      - 'scripts/check-docs-site.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'zensical.toml'
+      - '.github/workflows/docs.yml'
+      - '.github/requirements/docs.txt'
+      - '.github/requirements/docs.in'
+      - 'scripts/check-docs-site.py'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
+# A newer push to the same PR cancels the older build; runs on main always finish (and never overlap a deploy).
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy:
+  build:
+    name: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read # check out the repository
     steps:
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -37,9 +52,26 @@ jobs:
           # Matches the Python the hash-locked .github/requirements/docs.txt was compiled for.
           python-version: '3.12'
       - run: pip install --require-hashes -r .github/requirements/docs.txt
-      - run: zensical build --clean
+      - run: python3 scripts/check-docs-site.py --config --selftest
+      - run: zensical build --strict --clean --config-file zensical.toml
+      - run: python3 scripts/check-docs-site.py --inventory
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # publish the built site
+      id-token: write # prove the deployment's identity to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

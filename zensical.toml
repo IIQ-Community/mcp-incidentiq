@@ -2,11 +2,12 @@
 site_name = "IncidentIQ MCP Server"
 docs_dir = "docs"
 site_dir = "site"
+# Contributor material under docs/branding/ (README, PROVENANCE) is read on GitHub, not published.
+# scripts/check-docs-site.py requires exactly this value.
+exclude_docs = "branding/**/*.md"
 nav = [
   "index.md",
-  "API_PERMISSIONS.md",
   "CLAUDE_DESKTOP_SETUP.md",
-  "COMMUNITY_IMPLEMENTATION_GUIDE.md",
 ]
 
 # Light scheme (default) - follows the OS "light" preference.

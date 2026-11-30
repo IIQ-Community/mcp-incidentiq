@@ -53,6 +53,9 @@ IncidentIQ is the #1 K-12 service management platform, used by over 2000 school 
 
 ### Available MCP Tools
 
+#### 🔌 Connection (1 tool)
+- `test_connection` - Check that the server can reach your IncidentIQ instance and that the API key is accepted
+
 #### 🎫 Ticket Management (15 tools)
 
 **Search & List Operations**
@@ -166,7 +169,7 @@ The three notification lists (`notification_query`, `notification_get_unread`, `
 ## Installation
 
 ### Prerequisites
-- [Node.js](https://nodejs.org) >= 22 (LTS); Node 24 is recommended and is what CI and releases use (see `.nvmrc`)
+- [Node.js](https://nodejs.org) >= 22 (LTS). `.nvmrc` gives the recommended version for local work; the [CI](.github/workflows/ci.yml) and [release](.github/workflows/release.yml) workflows set the versions they test and release on.
 - IncidentIQ API credentials from your district
 
 > **Note:** This server runs on Node.js and is launched by MCP clients via `node` (or `npx`),
@@ -241,9 +244,9 @@ if a value is missing or breaks its rule; values are never printed.
 ### Obtaining API Credentials
 
 1. Log into your district's IncidentIQ instance as an administrator
-2. Navigate to **Administration** > **Developer tools**
-3. Generate or copy your API key (JWT token)
-4. Note your district's base URL (format: `https://[district].incidentiq.com`)
+2. Navigate to **Administration** > **Developer Tools**
+3. Generate or copy your API key (JWT token). The key carries the permissions of the IncidentIQ account that created it: the server can see and change only what that key's IncidentIQ account can.
+4. Note your district's API base URL: `https://[district].incidentiq.com/api/v1.0` (https, ending in `/api/v1.0`)
 
 ### Integration with AI Assistants
 
@@ -482,7 +485,8 @@ We welcome contributions from the K-12 IT community! Please see our [Contributin
 - Check the MCP server logs for errors
 
 **Permission Errors**
-- Ensure your API key has appropriate permissions
+- A 401 or 403 means the key is invalid or that account lacks the permission
+- Ensure the key's IncidentIQ account has the permissions you need
 - Some operations may require admin privileges
 - Check with your IncidentIQ administrator
 
