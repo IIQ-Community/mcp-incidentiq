@@ -55,12 +55,17 @@ npm run dev
 
 - `npm run dev` - Start development server with hot reload
 - `npm run build` - Build TypeScript to JavaScript
+- `npm run start` - Run the built server (`dist/index.js`)
+- `npm run inspect` - Open the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) web UI on the server (from source with `tsx`). In WSL2, set `MCP_INSPECTOR_SECRET_STORE=memory` first: with no OS keychain the Inspector otherwise saves secrets unencrypted to a file
+- `npm run clean` - Clean build directory
 - `npm run type-check` - Type check `src` and the tests without building
 - `npm run lint` - Lint `src` and `tests` with oxlint, including type-aware rules
 - `npm run format` / `npm run format:check` - Format, or check the formatting of, the TypeScript with Prettier
-- `npm run test` - Run the unit tests
-- `npm run inspect` - Open the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) web UI on the server (from source with `tsx`). In WSL2, set `MCP_INSPECTOR_SECRET_STORE=memory` first: with no OS keychain the Inspector otherwise saves secrets unencrypted to a file
-- `npm run clean` - Clean build directory
+- `npm run test` - Run the test suite once
+- `npm run test:watch` - Re-run tests as files change
+- `npm run test:coverage` - Run the tests with the coverage gates in `vitest.config.mts`
+- `npm run test:unit` - Same as `npm run test`
+- `npm run prepublishOnly` - runs automatically before `npm publish` (builds `dist`); you don't run it yourself
 
 ## How to Contribute
 
@@ -207,8 +212,9 @@ Release with generated notes, and commits the updated `CHANGELOG.md`, `CITATION.
 - **0.x line:** the project is pre-1.0, so a `BREAKING CHANGE` (or `!`) commit produces a **minor**
   bump (e.g. `0.2.0 → 0.3.0`), **not** `1.0.0`. The jump to 1.0 is a deliberate future decision.
 - **Node:** the server supports Node.js 22 and later (`engines.node >= 22`). The `ci` job runs on Node 24
-  (current LTS) and the `node22` job builds and tests on Node 22. The release job runs on Node 26, because
-  semantic-release 26 requires it; that is the release tooling's version, not the server's.
+  and the `node22` job builds and tests on Node 22 ([ci.yml](.github/workflows/ci.yml)). The release job
+  runs on Node 26 ([release.yml](.github/workflows/release.yml)), because semantic-release 26 requires it;
+  that is the release tooling's version, not the server's.
 - **Package publishing:** each release publishes `@iiq-community/mcp-incidentiq` to **GitHub Packages**
   (`npm.pkg.github.com`) via `@semantic-release/npm`, and attaches the `npm pack` tarball to the GitHub
   Release as a token-free install. npmjs.com is intentionally NOT used. See README → Install for the two
@@ -372,25 +378,9 @@ for, so with nothing releasable it checks the signing key, the token and the plu
 
 ## Testing
 
-### Writing Tests
-
-- Write tests for new features
-- Update tests when modifying existing code
-- Aim for high code coverage
-- Test edge cases and error conditions
-
-### Running Tests
-
-```bash
-# Run all tests
-npm run test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Generate coverage report
-npm run test:coverage
-```
+Write or update tests with every change, including edge cases and error conditions. The
+[tests README](tests/README.md) explains the layout, the commands, how to write a tool test with MSW, the
+golden output snapshots and the docs guard.
 
 ## Documentation
 
