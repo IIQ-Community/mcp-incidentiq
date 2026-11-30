@@ -5,6 +5,15 @@ All notable changes to MCP IncidentIQ will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.8.0...v0.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **package:** describe IncidentIQ neutrally, without ranking or district-count claims ([0537db2](https://github.com/IIQ-Community/mcp-incidentiq/commit/0537db20741af9c289ae8e21160ac763875e22ee))
+* **package:** name IIQ Community Contributors as the LICENSE copyright holder ([c53ee51](https://github.com/IIQ-Community/mcp-incidentiq/commit/c53ee51650496e23211f87da1fdfc5a03e0a8316))
+* **package:** stop shipping source maps in the published tarball ([2b8818a](https://github.com/IIQ-Community/mcp-incidentiq/commit/2b8818ac2508c7095bb7e6512ceddf92fb05f5d2))
+
 # [0.8.0](https://github.com/IIQ-Community/mcp-incidentiq/compare/v0.7.0...v0.8.0) (2026-11-29)
 
 

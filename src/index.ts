@@ -20,7 +20,7 @@ import { createToolRouter } from './router.js';
 const server = new Server(
   {
     name: 'mcp-incidentiq',
-    version: '0.8.0',
+    version: '0.8.1',
     description: 'MCP server for IncidentIQ, a K-12 service management platform',
   },
   {
