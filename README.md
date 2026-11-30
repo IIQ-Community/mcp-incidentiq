@@ -7,7 +7,7 @@
 
 # IncidentIQ MCP Server
 
-> Model Context Protocol server for IncidentIQ - The #1 K-12 service management platform
+> Model Context Protocol server for IncidentIQ, a K-12 service management platform
 
 [![CI](https://github.com/IIQ-Community/mcp-incidentiq/actions/workflows/ci.yml/badge.svg)](https://github.com/IIQ-Community/mcp-incidentiq/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/IIQ-Community/mcp-incidentiq?sort=semver)](https://github.com/IIQ-Community/mcp-incidentiq/releases/latest)
@@ -20,7 +20,7 @@
 
 The IncidentIQ MCP Server enables AI assistants like Claude to interact with K-12 school district IncidentIQ instances, streamlining IT operations, asset management, and support workflows for educational institutions.
 
-IncidentIQ is the #1 K-12 service management platform, used by over 2000 school districts across the United States. This MCP server provides seamless integration with IncidentIQ's comprehensive API, allowing AI assistants to:
+IncidentIQ, a K-12 service management platform, is used by school districts across the United States. This MCP server provides seamless integration with IncidentIQ's comprehensive API, allowing AI assistants to:
 
 - 🎫 **Manage IT help desk tickets** - Search, view, update status, set urgency/sensitivity, manage assignments
 - 💻 **Track technology assets** - Search and manage Chromebooks, iPads, and other devices

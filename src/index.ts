@@ -16,12 +16,12 @@ import { IncidentIQClient } from './api/client.js';
 import { ConfigError } from './config.js';
 import { createToolRouter } from './router.js';
 
-// Create server instance for IncidentIQ K-12 service management platform
+// Create the server instance
 const server = new Server(
   {
     name: 'mcp-incidentiq',
     version: '0.8.0',
-    description: 'MCP server for IncidentIQ - The #1 K-12 service management platform',
+    description: 'MCP server for IncidentIQ, a K-12 service management platform',
   },
   {
     capabilities: {

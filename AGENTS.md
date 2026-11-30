@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, Codex and others) 
 
 ## Project Overview
 
-This project creates a functional MCP (Model Context Protocol) server for IncidentIQ, the #1 K-12 service management platform used by 2000+ school districts. The server enables AI assistants to interact with district IncidentIQ instances, streamlining IT operations, asset management, and support workflows for educational institutions.
+This project creates a functional MCP (Model Context Protocol) server for IncidentIQ, a K-12 service management platform used by school districts. The server enables AI assistants to interact with district IncidentIQ instances, streamlining IT operations, asset management, and support workflows for educational institutions.
 
 ## Current State
 
