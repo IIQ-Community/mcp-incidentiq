@@ -157,11 +157,21 @@ function licenseCopyright(license: string): string {
   return lines.length === 1 ? lines[0] : `<${lines.length} copyright lines>`;
 }
 
-/** The `name` of CITATION.cff's first `authors` item, or a marker when that item has no `name`. */
+/**
+ * The `name` of CITATION.cff's first `authors` item, or a marker when that item has no `name`. An item runs from its
+ * `-` line (with or without content after the dash) to the next item at the same indent or the end of the list.
+ */
 function firstCitationAuthor(citation: string): string {
   const lines = citation.split('\n');
-  const first = lines.slice(lines.indexOf('authors:') + 1).find((line) => /^\s*- /.test(line)) ?? '';
-  return /^\s*- name: "?([^"]+?)"?\s*$/.exec(first)?.[1] ?? '<first author has no name>';
+  const list = lines.slice(lines.indexOf('authors:') + 1);
+  const start = list.findIndex((line) => /^\s*-(\s|$)/.test(line));
+  if (start < 0) return '<no authors>';
+  const indent = /^\s*/.exec(list[start])?.[0].length ?? 0;
+  const rest = list.slice(start + 1);
+  const end = rest.findIndex((line) => line.trim() !== '' && (/^\s*/.exec(line)?.[0].length ?? 0) <= indent);
+  const item = [list[start].replace(/^(\s*)-/, '$1 '), ...(end < 0 ? rest : rest.slice(0, end))];
+  const name = item.map((line) => /^\s*name:\s*"?([^"]+?)"?\s*$/.exec(line)?.[1]).find(Boolean);
+  return name ?? '<first author has no name>';
 }
 
 /** The copyright holder each licensing file names. */
@@ -194,6 +204,17 @@ describe('copyright holder', () => {
     const nameless = citation.replace('authors:\n', 'authors:\n  - family-names: "Other"\n');
     expect(copyrightHolders(read('LICENSE'), pkg, nameless)['CITATION.cff authors[0].name']).toBe(
       '<first author has no name>',
+    );
+    const bareDash = citation.replace('authors:\n', 'authors:\n  -\n    family-names: "Other"\n');
+    expect(copyrightHolders(read('LICENSE'), pkg, bareDash)['CITATION.cff authors[0].name']).toBe(
+      '<first author has no name>',
+    );
+    const bareDashNamed = citation.replace(
+      '  - name: "IIQ Community Contributors"',
+      '  -\n    name: "IIQ Community Contributors"',
+    );
+    expect(copyrightHolders(read('LICENSE'), pkg, bareDashNamed)['CITATION.cff authors[0].name']).toBe(
+      'IIQ Community Contributors',
     );
   });
 });
