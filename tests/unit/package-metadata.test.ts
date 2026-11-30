@@ -3,8 +3,9 @@
  * ships, who holds the copyright, and the MCP Registry server.json.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '../..');
@@ -73,5 +74,56 @@ describe('marketing claims', () => {
     expect(read('src/index.ts')).toContain(`description: 'MCP server for ${NEUTRAL_WORDING}'`);
     expect(read('AGENTS.md')).toContain(NEUTRAL_WORDING);
     expect(read('README.md').split(NEUTRAL_WORDING).length - 1).toBeGreaterThanOrEqual(2);
+  });
+});
+
+/** The files `npm pack` would publish for `pkg` with the given dist files, without running scripts. */
+function packedFiles(pkg: Record<string, unknown>, distFiles: string[]): string[] {
+  const dir = mkdtempSync(join(tmpdir(), 'pack-fixture-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+    for (const file of ['README.md', 'LICENSE', 'CHANGELOG.md', ...distFiles]) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), 'x');
+    }
+    const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        npm_config_loglevel: 'silent',
+        npm_config_update_notifier: 'false',
+        npm_config_fund: 'false',
+        npm_config_audit: 'false',
+        npm_config_offline: 'true',
+      },
+    });
+    const parsed = JSON.parse(out) as unknown;
+    // npm <= 11 prints an array of results; npm 12 prints an object keyed by package name.
+    const result = (Array.isArray(parsed) ? parsed[0] : Object.values(parsed as object)[0]) as {
+      files: { path: string }[];
+    };
+    return result.files.map((file) => file.path).sort();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('published tarball', () => {
+  const pkg = JSON.parse(read('package.json')) as { name: string; version: string; files: string[]; homepage: string };
+
+  it('ships the built JavaScript and declarations but no source maps', () => {
+    const files = packedFiles({ name: pkg.name, version: pkg.version, files: pkg.files }, [
+      'dist/a.js',
+      'dist/a.js.map',
+      'dist/a.d.ts',
+      'dist/a.d.ts.map',
+      'dist/sub/b.js.map',
+    ]);
+    expect(files).toEqual(['CHANGELOG.md', 'LICENSE', 'README.md', 'dist/a.d.ts', 'dist/a.js', 'package.json']);
+  }, 30_000);
+
+  it('keeps the reviewed homepage', () => {
+    expect(pkg.homepage).toBe('https://github.com/IIQ-Community/mcp-incidentiq#readme');
   });
 });
