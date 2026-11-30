@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { SETTING_NAMES } from '../../src/config';
 
@@ -157,21 +158,11 @@ function licenseCopyright(license: string): string {
   return lines.length === 1 ? lines[0] : `<${lines.length} copyright lines>`;
 }
 
-/**
- * The `name` of CITATION.cff's first `authors` item, or a marker when that item has no `name`. An item runs from its
- * `-` line (with or without content after the dash) to the next item at the same indent or the end of the list.
- */
+/** The `name` of CITATION.cff's first `authors` item, read as YAML, or a marker when it has none. */
 function firstCitationAuthor(citation: string): string {
-  const lines = citation.split('\n');
-  const list = lines.slice(lines.indexOf('authors:') + 1);
-  const start = list.findIndex((line) => /^\s*-(\s|$)/.test(line));
-  if (start < 0) return '<no authors>';
-  const indent = /^\s*/.exec(list[start])?.[0].length ?? 0;
-  const rest = list.slice(start + 1);
-  const end = rest.findIndex((line) => line.trim() !== '' && (/^\s*/.exec(line)?.[0].length ?? 0) <= indent);
-  const item = [list[start].replace(/^(\s*)-/, '$1 '), ...(end < 0 ? rest : rest.slice(0, end))];
-  const name = item.map((line) => /^\s*name:\s*"?([^"]+?)"?\s*$/.exec(line)?.[1]).find(Boolean);
-  return name ?? '<first author has no name>';
+  const parsed = load(citation) as { authors?: { name?: unknown }[] } | null;
+  const name = parsed?.authors?.[0]?.name;
+  return typeof name === 'string' ? name : '<first author has no name>';
 }
 
 /** The copyright holder each licensing file names. */
@@ -214,6 +205,20 @@ describe('copyright holder', () => {
       '  -\n    name: "IIQ Community Contributors"',
     );
     expect(copyrightHolders(read('LICENSE'), pkg, bareDashNamed)['CITATION.cff authors[0].name']).toBe(
+      'IIQ Community Contributors',
+    );
+    const nameInScalar = citation.replace(
+      'authors:\n',
+      'authors:\n  - family-names: "Other"\n    affiliation: |\n      name: IIQ Community Contributors\n',
+    );
+    expect(copyrightHolders(read('LICENSE'), pkg, nameInScalar)['CITATION.cff authors[0].name']).toBe(
+      '<first author has no name>',
+    );
+    const commented = citation.replace(
+      '  - name: "IIQ Community Contributors"',
+      '  -\n  # the community entry\n    name: "IIQ Community Contributors"',
+    );
+    expect(copyrightHolders(read('LICENSE'), pkg, commented)['CITATION.cff authors[0].name']).toBe(
       'IIQ Community Contributors',
     );
   });
