@@ -99,8 +99,10 @@ export function linkTargets(markdown: string): string[] {
   return tokensOf(markdown).flatMap((token) => {
     if (token.type === 'link' || token.type === 'image') return [(token as Tokens.Link).href];
     if (token.type !== 'html' || /^\s*<!--/.test(token.raw)) return [];
-    const html = token.raw.replace(/<!--[\s\S]*?-->/g, '');
-    return [...html.matchAll(/\b(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)].flatMap((match) => {
+    // One pass: a comment (closed or running to the end) is matched and skipped, never stripped from the text.
+    const attributes = /<!--[\s\S]*?(?:-->|$)|\b(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+    return [...token.raw.matchAll(attributes)].flatMap((match) => {
+      if (match[1] === undefined) return [];
       const value = decodeEntities(match[2] ?? match[3] ?? match[4]);
       return match[1].toLowerCase() === 'srcset'
         ? value
@@ -360,6 +362,8 @@ describe('Markdown helpers', () => {
       '<!-- <img src="commented.svg"> -->',
       '',
       'Text <a href="x.md">x</a>.',
+      '',
+      '<div><img src="docs/kept.svg"> <!-- <img src="hidden.svg"></div>',
     ].join('\n');
     expect(linkTargets(html)).toEqual([
       'docs/a-dark.svg',
@@ -367,6 +371,7 @@ describe('Markdown helpers', () => {
       'docs/a.svg',
       'docs/unquoted.svg',
       'x.md',
+      'docs/kept.svg',
     ]);
   });
 
