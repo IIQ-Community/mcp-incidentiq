@@ -11,7 +11,9 @@ import { SETTING_NAMES } from '../../src/config';
 
 const ROOT = resolve(__dirname, '../..');
 const read = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8');
-const TRACKED = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+/** Paths from `git ls-files -z`: NUL-separated and never quoted, so non-ASCII names arrive as written. */
+export const parseLsFiles = (output: string): string[] => output.split('\0').filter(Boolean);
+const TRACKED = parseLsFiles(execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }));
 
 /** The neutral description of IncidentIQ every user-facing surface uses. */
 export const NEUTRAL_WORDING = 'IncidentIQ, a K-12 service management platform';
@@ -38,8 +40,11 @@ export function contentSet(tracked: string[]): string[] {
   );
 }
 
-/** "#1" not followed by a letter or digit (so hex colours pass), "2000+", or "over 2000 (school) districts". */
-export const CLAIM_PATTERN = /#1(?![0-9A-Za-z])|\b2000\+|\bover 2000 (school )?districts/i;
+/**
+ * "#1" not followed by a letter or digit (so hex colours pass), "2000+" or "2,000+", or "over 2000 (school) districts".
+ * A bare "#1" issue reference also matches; that is deliberate, since docs can name issue numbers another way.
+ */
+export const CLAIM_PATTERN = /#1(?![0-9A-Za-z])|\b2,?000\+|\bover 2,?000 (school )?districts/i;
 
 /** Every `file:line` in `files` whose text makes a ranking or district-count claim. */
 export function claimLines(files: Record<string, string>): string[] {
@@ -50,6 +55,14 @@ export function claimLines(files: Record<string, string>): string[] {
 
 describe('marketing claims', () => {
   const files = Object.fromEntries(contentSet(TRACKED).map((file) => [file, read(file)]));
+
+  it('keeps non-ASCII tracked paths intact, so they are scanned', () => {
+    expect(contentSet(parseLsFiles('src/\u00e9cole.ts\0docs/caf\u00e9.md\0README.md\0'))).toEqual([
+      'src/\u00e9cole.ts',
+      'docs/caf\u00e9.md',
+      'README.md',
+    ]);
+  });
 
   it('reads the user-facing files and not this test', () => {
     expect(Object.keys(files)).toEqual(
@@ -63,9 +76,15 @@ describe('marketing claims', () => {
   });
 
   it('matches the claims but not hex colours', () => {
-    expect(claimLines({ a: 'the #1 platform', b: 'used by 2000+ districts', c: 'over 2000 school districts' })).toEqual(
-      ['a:1', 'b:1', 'c:1'],
-    );
+    expect(
+      claimLines({
+        a: 'the #1 platform',
+        b: 'used by 2000+ districts',
+        c: 'over 2000 school districts',
+        g: 'used by 2,000+ districts',
+        h: 'over 2,000 districts',
+      }),
+    ).toEqual(['a:1', 'b:1', 'c:1', 'g:1', 'h:1']);
     expect(claimLines({ d: 'Deep Slate `#1F2233`', e: 'over 2000 ms', f: 'issue #12' })).toEqual([]);
   });
 
@@ -90,6 +109,9 @@ function packedFiles(pkg: Record<string, unknown>, distFiles: string[]): string[
     const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
       cwd: dir,
       encoding: 'utf8',
+      // A synchronous call ignores the test timeout, so npm gets its own deadline.
+      timeout: 25_000,
+      killSignal: 'SIGKILL',
       env: {
         ...process.env,
         npm_config_loglevel: 'silent',
@@ -129,13 +151,26 @@ describe('published tarball', () => {
   });
 });
 
+/** LICENSE's copyright line, or a marker when it has none or more than one. */
+function licenseCopyright(license: string): string {
+  const lines = license.split('\n').filter((line) => /^\s*Copyright\b/i.test(line));
+  return lines.length === 1 ? lines[0] : `<${lines.length} copyright lines>`;
+}
+
+/** The `name` of CITATION.cff's first `authors` item, or a marker when that item has no `name`. */
+function firstCitationAuthor(citation: string): string {
+  const lines = citation.split('\n');
+  const first = lines.slice(lines.indexOf('authors:') + 1).find((line) => /^\s*- /.test(line)) ?? '';
+  return /^\s*- name: "?([^"]+?)"?\s*$/.exec(first)?.[1] ?? '<first author has no name>';
+}
+
 /** The copyright holder each licensing file names. */
 export function copyrightHolders(license: string, packageJson: string, citation: string): Record<string, string> {
-  const authors = citation.slice(citation.indexOf('\nauthors:'));
+  const copyright = licenseCopyright(license);
   return {
-    LICENSE: /^Copyright \(c\) \d{4} (.+)$/m.exec(license)?.[1] ?? '<no copyright line>',
+    LICENSE: /^Copyright \(c\) 2025 (.+)$/.exec(copyright)?.[1] ?? copyright,
     'package.json author': (JSON.parse(packageJson) as { author?: string }).author ?? '<no author>',
-    'CITATION.cff authors[0].name': /^\s*- name: "?([^"\n]+)"?$/m.exec(authors)?.[1] ?? '<no first author name>',
+    'CITATION.cff authors[0].name': firstCitationAuthor(citation),
   };
 }
 
@@ -147,6 +182,19 @@ describe('copyright holder', () => {
       'package.json author': 'IIQ Community Contributors',
       'CITATION.cff authors[0].name': 'IIQ Community Contributors',
     });
+  });
+
+  it('reports a second holder, a different year and a nameless first author', () => {
+    const pkg = read('package.json');
+    const citation = read('CITATION.cff');
+    const twoLines = `${read('LICENSE')}\nCopyright (c) 2026 Someone Else\n`;
+    expect(copyrightHolders(twoLines, pkg, citation).LICENSE).toBe('<2 copyright lines>');
+    const otherYear = read('LICENSE').replace('Copyright (c) 2025', 'Copyright (c) 2024');
+    expect(copyrightHolders(otherYear, pkg, citation).LICENSE).toBe('Copyright (c) 2024 IIQ Community Contributors');
+    const nameless = citation.replace('authors:\n', 'authors:\n  - family-names: "Other"\n');
+    expect(copyrightHolders(read('LICENSE'), pkg, nameless)['CITATION.cff authors[0].name']).toBe(
+      '<first author has no name>',
+    );
   });
 });
 

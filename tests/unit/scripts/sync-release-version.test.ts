@@ -83,6 +83,16 @@ describe('syncReleaseVersion', () => {
     expect(fs.existsSync(path.join(tmp, 'server.json'))).toBe(false);
   });
 
+  it("rewrites only the two version strings in the repository's own server.json", () => {
+    const original = fs.readFileSync(path.join(__dirname, '../../../server.json'), 'utf8');
+    const { version } = JSON.parse(original) as { version: string };
+    fs.writeFileSync(path.join(tmp, 'server.json'), original);
+    syncReleaseVersion('9.9.9', { date: '2030-05-01', cwd: tmp });
+    const expected = original.split(`"version": "${version}"`).join('"version": "9.9.9"');
+    expect(original.split(`"version": "${version}"`)).toHaveLength(3);
+    expect(fs.readFileSync(path.join(tmp, 'server.json'), 'utf8')).toBe(expected);
+  });
+
   it('bumps server.json version and every package version, keeping its format', () => {
     const server = {
       name: 'io.github.demo/demo',
