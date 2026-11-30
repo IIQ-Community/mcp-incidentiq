@@ -263,6 +263,11 @@ claude mcp add incidentiq \
 
 Replace `/path/to/mcp-incidentiq` with the actual path to this project. Verify it was added with `claude mcp list`.
 
+**Working in a clone:** the project `.mcp.json` registers `incidentiq` from source (`npx tsx src/index.ts`), and
+Claude Code asks you to approve it the first time. Start Claude Code from the repository root, where your `.env`
+lives. An entry you added earlier with `claude mcp add` is local-scoped and takes precedence over the project one, so
+remove it with `claude mcp remove incidentiq -s local`.
+
 #### Claude Desktop Integration
 
 To use this MCP server with Claude Desktop, see our comprehensive [Claude Desktop Setup Guide](docs/CLAUDE_DESKTOP_SETUP.md).

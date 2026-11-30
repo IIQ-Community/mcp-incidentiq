@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "incidentiq": {
+      "command": "npx",
+      "args": ["tsx", "src/index.ts"]
+    }
+  }
+}
