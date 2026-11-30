@@ -127,3 +127,24 @@ describe('published tarball', () => {
     expect(pkg.homepage).toBe('https://github.com/IIQ-Community/mcp-incidentiq#readme');
   });
 });
+
+/** The copyright holder each licensing file names. */
+export function copyrightHolders(license: string, packageJson: string, citation: string): Record<string, string> {
+  const authors = citation.slice(citation.indexOf('\nauthors:'));
+  return {
+    LICENSE: /^Copyright \(c\) \d{4} (.+)$/m.exec(license)?.[1] ?? '<no copyright line>',
+    'package.json author': (JSON.parse(packageJson) as { author?: string }).author ?? '<no author>',
+    'CITATION.cff authors[0].name': /^\s*- name: "?([^"\n]+)"?$/m.exec(authors)?.[1] ?? '<no first author name>',
+  };
+}
+
+describe('copyright holder', () => {
+  it('LICENSE, package.json and CITATION.cff name the same holder', () => {
+    const holders = copyrightHolders(read('LICENSE'), read('package.json'), read('CITATION.cff'));
+    expect(holders).toEqual({
+      LICENSE: 'IIQ Community Contributors',
+      'package.json author': 'IIQ Community Contributors',
+      'CITATION.cff authors[0].name': 'IIQ Community Contributors',
+    });
+  });
+});
