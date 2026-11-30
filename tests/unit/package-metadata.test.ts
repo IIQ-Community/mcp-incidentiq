@@ -160,8 +160,9 @@ function licenseCopyright(license: string): string {
 
 /** The `name` of CITATION.cff's first `authors` item, read as YAML, or a marker when it has none. */
 function firstCitationAuthor(citation: string): string {
-  const parsed = load(citation) as { authors?: { name?: unknown }[] } | null;
-  const name = parsed?.authors?.[0]?.name;
+  const authors = (load(citation) as { authors?: unknown } | null)?.authors;
+  if (!Array.isArray(authors)) return '<authors is not a list>';
+  const name = (authors[0] as { name?: unknown } | undefined)?.name;
   return typeof name === 'string' ? name : '<first author has no name>';
 }
 
@@ -213,6 +214,13 @@ describe('copyright holder', () => {
     );
     expect(copyrightHolders(read('LICENSE'), pkg, nameInScalar)['CITATION.cff authors[0].name']).toBe(
       '<first author has no name>',
+    );
+    const mapping = citation.replace(
+      /^authors:\n(?:  .*\n)+/m,
+      'authors:\n  0:\n    name: "IIQ Community Contributors"\n',
+    );
+    expect(copyrightHolders(read('LICENSE'), pkg, mapping)['CITATION.cff authors[0].name']).toBe(
+      '<authors is not a list>',
     );
     const commented = citation.replace(
       '  - name: "IIQ Community Contributors"',
