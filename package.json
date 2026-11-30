@@ -1,7 +1,8 @@
 {
   "name": "@iiq-community/mcp-incidentiq",
+  "mcpName": "io.github.IIQ-Community/mcp-incidentiq",
   "version": "0.8.0",
-  "description": "MCP server for IncidentIQ - The #1 K-12 service management platform. Enables AI assistants to manage IT tickets, assets, facilities, and more for educational institutions.",
+  "description": "MCP server for IncidentIQ, a K-12 service management platform. Enables AI assistants to manage IT tickets, assets, facilities, and more for educational institutions.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
@@ -73,6 +74,7 @@
     "@semantic-release/release-notes-generator": "^14.1.1",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.1",
+    "js-yaml": "^5.5.0",
     "marked": "15.0.12",
     "msw": "3.0.7",
     "oxlint": "1.94.0",
@@ -85,6 +87,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"

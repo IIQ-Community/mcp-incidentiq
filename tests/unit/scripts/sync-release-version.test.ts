@@ -77,4 +77,38 @@ describe('syncReleaseVersion', () => {
     expect(lock.version).toBe('1.2.3');
     expect(lock.packages[''].version).toBe('1.2.3');
   });
+
+  it('leaves server.json absent when there is none', () => {
+    syncReleaseVersion('1.2.3', { date: '2030-05-01', cwd: tmp });
+    expect(fs.existsSync(path.join(tmp, 'server.json'))).toBe(false);
+  });
+
+  it("rewrites only the two version strings in the repository's own server.json", () => {
+    const original = fs.readFileSync(path.join(__dirname, '../../../server.json'), 'utf8');
+    const { version } = JSON.parse(original) as { version: string };
+    fs.writeFileSync(path.join(tmp, 'server.json'), original);
+    syncReleaseVersion('9.9.9', { date: '2030-05-01', cwd: tmp });
+    const expected = original.split(`"version": "${version}"`).join('"version": "9.9.9"');
+    expect(original.split(`"version": "${version}"`)).toHaveLength(3);
+    expect(fs.readFileSync(path.join(tmp, 'server.json'), 'utf8')).toBe(expected);
+  });
+
+  it('bumps server.json version and every package version, keeping its format', () => {
+    const server = {
+      name: 'io.github.demo/demo',
+      version: '0.0.0',
+      packages: [
+        { registryType: 'npm', identifier: 'demo', version: '0.0.0' },
+        { registryType: 'oci', identifier: 'demo', version: '0.0.0' },
+      ],
+    };
+    fs.writeFileSync(path.join(tmp, 'server.json'), JSON.stringify(server, null, 2) + '\n');
+    syncReleaseVersion('9.9.9', { date: '2030-05-01', cwd: tmp });
+    const raw = fs.readFileSync(path.join(tmp, 'server.json'), 'utf8');
+    const synced = JSON.parse(raw);
+    expect(synced.version).toBe('9.9.9');
+    expect(synced.packages.map((entry: { version: string }) => entry.version)).toEqual(['9.9.9', '9.9.9']);
+    expect(synced.name).toBe('io.github.demo/demo');
+    expect(raw).toBe(JSON.stringify({ ...server, version: '9.9.9', packages: synced.packages }, null, 2) + '\n');
+  });
 });

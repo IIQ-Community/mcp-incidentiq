@@ -1,4 +1,4 @@
-// Sync the release version into package.json, package-lock.json, CITATION.cff, and src/index.ts.
+// Sync the release version into package.json, package-lock.json, CITATION.cff, server.json, and src/index.ts.
 // Invoked by @semantic-release/exec during the `prepare` step:
 //   node scripts/sync-release-version.js ${nextRelease.version}
 // CommonJS (package.json has no "type": "module") so the test runner can require it directly.
@@ -8,8 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Update package.json `version`, CITATION.cff `version`/`date-released`, and the hardcoded
- * Server `version` literal in src/index.ts.
+ * Update package.json `version`, CITATION.cff `version`/`date-released`, server.json `version` and
+ * each `packages[].version`, and the hardcoded Server `version` literal in src/index.ts.
  * @param {string} version - the new semver version (e.g. "0.2.0")
  * @param {{ date?: string, cwd?: string }} [opts] - date defaults to today (YYYY-MM-DD); cwd defaults to process.cwd()
  */
@@ -37,6 +37,18 @@ function syncReleaseVersion(version, opts = {}) {
       lock.packages[''].version = version;
     }
     fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+  }
+
+  // server.json - the MCP Registry metadata carries the version twice: the server's and each
+  // package's. Skipped if the file is absent so the script stays safe.
+  const serverPath = path.join(cwd, 'server.json');
+  if (fs.existsSync(serverPath)) {
+    const server = JSON.parse(fs.readFileSync(serverPath, 'utf8'));
+    server.version = version;
+    for (const entry of server.packages || []) {
+      entry.version = version;
+    }
+    fs.writeFileSync(serverPath, JSON.stringify(server, null, 2) + '\n');
   }
 
   // CITATION.cff - line-anchored text edits (no YAML dependency). `^version:` does not

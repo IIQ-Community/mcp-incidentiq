@@ -35,7 +35,15 @@ const NOT_TOOLS = new Set([
 
 const TRACKED = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
 const TRACKED_SET = new Set(TRACKED);
-const ROOT_DOCS = ['README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'SUPPORT.md', 'tests/README.md'];
+const ROOT_DOCS = [
+  'README.md',
+  'AGENTS.md',
+  'CLAUDE.md',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  'SUPPORT.md',
+  'tests/README.md',
+];
 const DOC_SET = [
   ...ROOT_DOCS.filter((file) => TRACKED_SET.has(file)),
   ...TRACKED.filter((file) => /^docs\/.*\.md$/.test(file) && !file.startsWith('docs/plans/')),
