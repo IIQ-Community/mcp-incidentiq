@@ -1,0 +1,68 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.IIQ-Community/mcp-incidentiq",
+  "title": "IncidentIQ",
+  "description": "MCP server for IncidentIQ, a K-12 service management platform",
+  "repository": {
+    "url": "https://github.com/IIQ-Community/mcp-incidentiq",
+    "source": "github"
+  },
+  "version": "0.8.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@iiq-community/mcp-incidentiq",
+      "version": "0.8.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "IIQ_API_BASE_URL",
+          "description": "Your district's IncidentIQ API URL: https, ending in /api/v1.0.",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "IIQ_API_KEY",
+          "description": "Your IncidentIQ API key.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "IIQ_API_TIMEOUT",
+          "description": "Request timeout in milliseconds, from 1000 to 120000.",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "30000"
+        },
+        {
+          "name": "IIQ_TICKET_FILTER_MAX_PAGES",
+          "description": "Pages ticket_search scans when filtering by status, from 1 to 50.",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "5"
+        },
+        {
+          "name": "IIQ_SITE_ID",
+          "description": "Sent as the SiteId header, for instances that host more than one site.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "IIQ_PRODUCT_ID_TICKETS",
+          "description": "Sent as the ProductId header on ticket requests.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "DEBUG_API",
+          "description": "Any value except empty, 0 or false logs each request's method and redacted path to stderr.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

@@ -57,6 +57,7 @@
         "assets": [
           "CHANGELOG.md",
           "CITATION.cff",
+          "server.json",
           "package.json",
           "src/index.ts",
           "package-lock.json"

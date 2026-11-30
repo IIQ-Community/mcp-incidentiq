@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SETTING_NAMES } from '../../src/config';
 
 const ROOT = resolve(__dirname, '../..');
 const read = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8');
@@ -146,5 +147,101 @@ describe('copyright holder', () => {
       'package.json author': 'IIQ Community Contributors',
       'CITATION.cff authors[0].name': 'IIQ Community Contributors',
     });
+  });
+});
+
+interface RegistryEnv {
+  name: string;
+  description: string;
+  isRequired?: boolean;
+  isSecret?: boolean;
+  default?: string;
+}
+interface RegistryServer {
+  $schema: string;
+  name: string;
+  description: string;
+  version: string;
+  packages: {
+    registryType: string;
+    registryBaseUrl: string;
+    identifier: string;
+    version: string;
+    transport: { type: string };
+    environmentVariables: RegistryEnv[];
+  }[];
+}
+
+/** Every MCP Registry rule server.json breaks, given package.json and the settings the server reads. */
+export function registryProblems(
+  server: RegistryServer,
+  pkg: { name: string; version: string; mcpName?: string },
+  settings: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  const check = (ok: boolean, problem: string): void => {
+    if (!ok) problems.push(problem);
+  };
+  check(
+    server.$schema === 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+    `$schema is ${server.$schema}`,
+  );
+  check(server.name === 'io.github.IIQ-Community/mcp-incidentiq', `name is ${server.name}`);
+  check(pkg.mcpName === server.name, `package.json mcpName ${pkg.mcpName} differs from server.json name`);
+  check(server.description.length <= 100, `description is ${server.description.length} characters`);
+  check(server.description.includes(NEUTRAL_WORDING), 'description lacks the neutral wording');
+  check(server.version === pkg.version, `version ${server.version} differs from package.json ${pkg.version}`);
+  check(server.packages.length === 1, `${server.packages.length} packages, expected 1`);
+  const [entry] = server.packages;
+  if (!entry) return problems;
+  check(entry.registryType === 'npm', `registryType is ${entry.registryType}`);
+  check(entry.registryBaseUrl === 'https://registry.npmjs.org', `registryBaseUrl is ${entry.registryBaseUrl}`);
+  check(entry.identifier === pkg.name, `identifier ${entry.identifier} differs from package.json name`);
+  check(entry.version === pkg.version, `package version ${entry.version} differs from package.json ${pkg.version}`);
+  check(JSON.stringify(entry.transport) === '{"type":"stdio"}', `transport is ${JSON.stringify(entry.transport)}`);
+  const env = entry.environmentVariables;
+  check(
+    JSON.stringify(env.map((variable) => variable.name)) === JSON.stringify(settings),
+    'environmentVariables names differ from SETTING_NAMES',
+  );
+  for (const variable of env) {
+    check(variable.description.trim().length > 0, `${variable.name} has no description`);
+    const required = variable.name === 'IIQ_API_BASE_URL' || variable.name === 'IIQ_API_KEY';
+    check((variable.isRequired ?? false) === required, `${variable.name} isRequired should be ${required}`);
+    check((variable.isSecret ?? false) === (variable.name === 'IIQ_API_KEY'), `${variable.name} isSecret is wrong`);
+  }
+  return problems;
+}
+
+describe('MCP Registry server.json', () => {
+  const server = JSON.parse(read('server.json')) as RegistryServer;
+  const pkg = JSON.parse(read('package.json')) as { name: string; version: string; mcpName?: string };
+
+  it('follows the registry rules and matches package.json and the settings', () => {
+    expect(registryProblems(server, pkg, SETTING_NAMES)).toEqual([]);
+  });
+
+  it('reports each broken rule', () => {
+    const clone = (): RegistryServer => JSON.parse(JSON.stringify(server)) as RegistryServer;
+    const bumped = clone();
+    bumped.version = '9.9.9';
+    expect(registryProblems(bumped, pkg, SETTING_NAMES)).toEqual([
+      `version 9.9.9 differs from package.json ${pkg.version}`,
+    ]);
+    const dropped = clone();
+    dropped.packages[0].environmentVariables.pop();
+    expect(registryProblems(dropped, pkg, SETTING_NAMES)).toContain(
+      'environmentVariables names differ from SETTING_NAMES',
+    );
+    expect(registryProblems(server, pkg, [...SETTING_NAMES, 'IIQ_X'])).toContain(
+      'environmentVariables names differ from SETTING_NAMES',
+    );
+    const notSecret = clone();
+    const key = notSecret.packages[0].environmentVariables.find((variable) => variable.name === 'IIQ_API_KEY');
+    if (key) key.isSecret = false;
+    expect(registryProblems(notSecret, pkg, SETTING_NAMES)).toEqual(['IIQ_API_KEY isSecret is wrong']);
+    const long = clone();
+    long.description = long.description.padEnd(101, '.');
+    expect(registryProblems(long, pkg, SETTING_NAMES)).toEqual(['description is 101 characters']);
   });
 });
